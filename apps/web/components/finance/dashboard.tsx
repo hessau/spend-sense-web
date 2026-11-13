@@ -1,0 +1,262 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { PageHeader } from "@spendsense/financial-components";
+import { data } from "../../lib/api/browser";
+import type { SummaryResponse } from "../../lib/api/models";
+import { dateQuery, money } from "../../lib/finance";
+import { useFinance } from "./workspace";
+import { Empty, Panel, ResourceState, Select, useResource } from "./shared";
+import { TransactionCards } from "./transactions";
+export function DashboardScreen() {
+  const { accounts, currencies } = useFinance();
+  const [account, setAccount] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [from, setFrom] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  });
+  const [to, setTo] = useState("");
+  const query = dateQuery(from, to);
+  if (account) query.set("account_id", account);
+  if (currency) query.set("currency_id", currency);
+  const result = useResource(
+    () => data<SummaryResponse>(`dashboard/summary?${query}`),
+    [query.toString()],
+  );
+  const code = (id: number) =>
+    currencies.find((c) => c.id === id)?.code || "XXX";
+  const decimals = (id: number) =>
+    currencies.find((c) => c.id === id)?.decimal_places ??
+    accounts.flatMap((a) => a.currencies).find((c) => c.currency_id === id)
+      ?.decimal_places ??
+    2;
+  return (
+    <Stack spacing={3}>
+      <PageHeader
+        eyebrow="Your financial overview"
+        title="Dashboard"
+        description="See where you stand, one currency at a time."
+        actions={
+          <Button component={Link} href="/transactions/new" variant="contained">
+            Add transaction
+          </Button>
+        }
+      />
+      <Panel>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "repeat(2, 1fr)",
+              lg: "repeat(4, 1fr)",
+            },
+            gap: 2,
+          }}
+        >
+          <TextField
+            type="date"
+            label="From (local date)"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <TextField
+            type="date"
+            label="Through (local date)"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <Select
+            label="Account"
+            value={account}
+            onChange={(v) => {
+              setAccount(v);
+              setCurrency("");
+            }}
+            options={accounts}
+          />
+          <Select
+            label="Currency"
+            value={currency}
+            onChange={setCurrency}
+            options={
+              account
+                ? accounts
+                    .find((a) => a.id === Number(account))
+                    ?.currencies.map((c) => ({
+                      id: c.currency_id,
+                      name: c.code,
+                    })) || []
+                : currencies.map((c) => ({ id: c.id, name: c.code }))
+            }
+          />
+        </Box>
+      </Panel>
+      {!accounts.length ? (
+        <Empty>
+          Start with your first account and its opening balances.{" "}
+          <Link href="/accounts/new">Add account</Link>
+        </Empty>
+      ) : null}
+      {!result.value ? (
+        <ResourceState error={result.error} reload={result.reload} />
+      ) : (
+        <>
+          <Typography variant="body2" color="text.secondary">
+            Period filters affect income, expenses, category spending, and
+            recent transactions. Balances show the current ledger. Reporting
+            timezone: {result.value.timezone}; selected dates use your local
+            timezone.
+          </Typography>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
+              gap: 3,
+            }}
+          >
+            {result.value.balances_by_currency.map((c) => (
+              <Panel key={c.currency_id}>
+                <Stack spacing={1}>
+                  <Typography color="text.secondary">
+                    Current balance · {c.currency_code}
+                  </Typography>
+                  <Typography variant="h5">
+                    {money(c.balance, c.currency_code, decimals(c.currency_id))}
+                  </Typography>
+                  <Button
+                    component={Link}
+                    href={`/accounts?currency_id=${c.currency_id}`}
+                  >
+                    View accounts
+                  </Button>
+                </Stack>
+              </Panel>
+            ))}
+          </Box>
+          <Typography component="h2" variant="h6">
+            Income and expenses for this period
+          </Typography>
+          {!result.value.period_totals.length ? (
+            <Empty>
+              No income or expenses in this period. Add a transaction or change
+              the filters.
+            </Empty>
+          ) : (
+            result.value.period_totals.map((t) => (
+              <Panel key={t.currency_id}>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={4}>
+                  <Box>
+                    <Typography color="text.secondary">
+                      Income · {t.currency_code}
+                    </Typography>
+                    <Typography variant="h6">
+                      +
+                      {money(
+                        t.income,
+                        t.currency_code,
+                        decimals(t.currency_id),
+                      )}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography color="text.secondary">
+                      Expenses · {t.currency_code}
+                    </Typography>
+                    <Typography variant="h6">
+                      −
+                      {money(
+                        t.expenses,
+                        t.currency_code,
+                        decimals(t.currency_id),
+                      )}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Panel>
+            ))
+          )}
+          <Typography component="h2" variant="h6">
+            Spending by category
+          </Typography>
+          {!result.value.spending_by_category.length ? (
+            <Empty>No categorized spending in this period.</Empty>
+          ) : (
+            <Panel>
+              <Stack spacing={2}>
+                {result.value.spending_by_category.map((c) => (
+                  <Stack
+                    key={`${c.category_id}-${c.currency_id}`}
+                    direction="row"
+                    spacing={2}
+                    sx={{ justifyContent: "space-between" }}
+                  >
+                    <Button
+                      component={Link}
+                      href={`/transactions?${new URLSearchParams({ ...(account ? { account_id: account } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), category_id: String(c.category_id), currency_id: String(c.currency_id), type: "expense" })}`}
+                    >
+                      {c.category_name}
+                    </Button>
+                    <Typography>
+                      {money(
+                        c.amount,
+                        code(c.currency_id),
+                        decimals(c.currency_id),
+                      )}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            </Panel>
+          )}
+          <Typography component="h2" variant="h6">
+            Account balances
+          </Typography>
+          <Panel>
+            <Stack spacing={2}>
+              {result.value.account_balances.map((c) => (
+                <Stack
+                  key={`${c.account_id}-${c.currency_id}`}
+                  direction="row"
+                  spacing={2}
+                  sx={{ justifyContent: "space-between" }}
+                >
+                  <Button component={Link} href={`/accounts/${c.account_id}`}>
+                    {accounts.find((a) => a.id === c.account_id)?.name ||
+                      `Account ${c.account_id}`}
+                  </Button>
+                  <Typography>
+                    {money(c.balance, c.currency_code, decimals(c.currency_id))}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </Panel>
+          <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+            <Typography component="h2" variant="h6">
+              Recent transactions
+            </Typography>
+            <Button
+              component={Link}
+              href={`/transactions?${new URLSearchParams({ ...(account ? { account_id: account } : {}), ...(currency ? { currency_id: currency } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) })}`}
+            >
+              View history
+            </Button>
+          </Stack>
+          {result.value.recent_transactions.length ? (
+            <TransactionCards
+              rows={result.value.recent_transactions}
+              returnTo="/dashboard"
+            />
+          ) : (
+            <Empty>No recent transactions match these filters.</Empty>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}

@@ -1,0 +1,24 @@
+{
+  "name": "spendsense",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @spendsense/web --filter @spendsense/storybook dev",
+    "dev:web": "pnpm --filter @spendsense/web dev",
+    "dev:storybook": "pnpm --filter @spendsense/storybook dev",
+    "lint": "eslint apps packages --max-warnings=0",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "build:storybook": "pnpm --filter @spendsense/storybook build-storybook"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "eslint-config-next": "^16.3.0",
+    "typescript": "^5.9.0"
+  }
+}

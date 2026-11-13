@@ -1,0 +1,727 @@
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { PageHeader } from "@spendsense/financial-components";
+import { data, request } from "../../lib/api/browser";
+import { ApiError } from "../../lib/api/client";
+import type {
+  TransactionResponse,
+  TransactionListEnvelope,
+  TransferResponse,
+} from "../../lib/api/models";
+import {
+  dateQuery,
+  localDateTime,
+  LogicalSubmission,
+  money,
+  transferPath,
+  validAmount,
+  safeReturn,
+} from "../../lib/finance";
+import { useFinance } from "./workspace";
+import {
+  Field as TextField,
+  Empty,
+  ErrorNotice,
+  Panel,
+  ResourceState,
+  Select,
+  useResource,
+} from "./shared";
+import { TransferForm } from "./transfers";
+
+export function TransactionCards({
+  rows,
+  returnTo = "/transactions",
+}: {
+  rows: TransactionResponse[];
+  returnTo?: string;
+}) {
+  const { accounts, currencies, categories } = useFinance();
+  return (
+    <Stack spacing={2}>
+      {rows.map((t) => {
+        const c = currencies.find((c) => c.id === t.currency_id);
+        const position = accounts
+          .find((a) => a.id === t.account_id)
+          ?.currencies.find((c) => c.currency_id === t.currency_id);
+        const decrease =
+          t.type === "expense" ||
+          t.type === "transfer_out" ||
+          t.adjustment_direction === "decrease";
+        return (
+          <Panel key={t.id}>
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={2}
+              sx={{ justifyContent: "space-between" }}
+            >
+              <Stack spacing={1}>
+                <Typography sx={{ fontWeight: 700 }}>
+                  <Link
+                    href={`/transactions/${t.id}?returnTo=${encodeURIComponent(returnTo)}`}
+                  >
+                    {t.description || "Transfer"}
+                  </Link>
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {new Date(t.transaction_date).toLocaleString()} ·{" "}
+                  {accounts.find((a) => a.id === t.account_id)?.name ||
+                    `Account ${t.account_id}`}
+                </Typography>
+                <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                  <Chip size="small" label={t.type.replaceAll("_", " ")} />
+                  {t.category_id ? (
+                    <Chip
+                      size="small"
+                      label={
+                        categories.find((c) => c.id === t.category_id)?.name ||
+                        `Category ${t.category_id}`
+                      }
+                    />
+                  ) : null}
+                  {t.is_opening_balance ? (
+                    <Chip size="small" label="Opening balance" />
+                  ) : null}
+                </Stack>
+              </Stack>
+              <Typography
+                color={decrease ? "text.primary" : "success.main"}
+                sx={{ fontWeight: 700 }}
+              >
+                {decrease ? "−" : "+"}
+                {money(
+                  t.amount,
+                  c?.code || position?.code || "XXX",
+                  c?.decimal_places ?? position?.decimal_places ?? 2,
+                )}
+              </Typography>
+            </Stack>
+          </Panel>
+        );
+      })}
+    </Stack>
+  );
+}
+export function TransactionsScreen() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const { accounts, currencies, categories } = useFinance();
+  const account = params.get("account_id") || "";
+  const offset = Math.max(0, Number(params.get("offset")) || 0);
+  const query = dateQuery(params.get("from") || "", params.get("to") || "");
+  for (const key of ["account_id", "currency_id", "category_id", "type"])
+    if (params.get(key)) query.set(key, params.get(key)!);
+  query.set("limit", "20");
+  query.set("offset", String(offset));
+  query.set("sort", "date_desc");
+  const result = useResource(
+    () => request<TransactionListEnvelope>(`transactions?${query}`),
+    [query.toString()],
+  );
+  function filter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    next.delete("offset");
+    if (key === "account_id") next.delete("currency_id");
+    router.replace(`/transactions?${next}`, { scroll: false });
+  }
+  const currencyOptions = account
+    ? accounts
+        .find((a) => a.id === Number(account))
+        ?.currencies.map((c) => ({
+          id: c.currency_id,
+          name: `${c.code}${c.status === "active" ? "" : " (inactive)"}`,
+        })) || []
+    : currencies.map((c) => ({ id: c.id, name: c.code }));
+  return (
+    <Stack spacing={3}>
+      <PageHeader
+        title="Transactions"
+        description="Follow income, expenses, transfers, and balance corrections."
+        actions={
+          <Button component={Link} href="/transactions/new" variant="contained">
+            Add transaction
+          </Button>
+        }
+      />
+      <Panel>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "repeat(2, 1fr)",
+              lg: "repeat(3, 1fr)",
+            },
+            gap: 2,
+          }}
+        >
+          <TextField
+            type="date"
+            label="From (local date)"
+            value={params.get("from") || ""}
+            onChange={(e) => filter("from", e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <TextField
+            type="date"
+            label="Through (local date)"
+            value={params.get("to") || ""}
+            onChange={(e) => filter("to", e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <Select
+            label="Account"
+            value={account}
+            onChange={(v) => filter("account_id", v)}
+            options={accounts}
+          />
+          <Select
+            label="Currency"
+            value={params.get("currency_id") || ""}
+            onChange={(v) => filter("currency_id", v)}
+            options={currencyOptions}
+          />
+          <Select
+            label="Type"
+            value={params.get("type") || ""}
+            onChange={(v) => filter("type", v)}
+            options={[
+              "income",
+              "expense",
+              "adjustment",
+              "transfer_in",
+              "transfer_out",
+            ].map((t) => ({ id: t, name: t.replaceAll("_", " ") }))}
+          />
+          <Select
+            label="Category"
+            value={params.get("category_id") || ""}
+            onChange={(v) => filter("category_id", v)}
+            options={categories}
+          />
+        </Box>
+        <Button onClick={() => router.replace("/transactions")}>
+          Clear filters
+        </Button>
+      </Panel>
+      {!result.value ? (
+        <ResourceState error={result.error} reload={result.reload} />
+      ) : (
+        <>
+          {result.value.data.length ? (
+            <TransactionCards
+              rows={result.value.data}
+              returnTo={`/transactions?${params}`}
+            />
+          ) : (
+            <Empty>
+              No transactions match. Change the filters or add a transaction.
+            </Empty>
+          )}
+          <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+            <Button
+              disabled={!offset}
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.set("offset", String(Math.max(0, offset - 20)));
+                router.replace(`/transactions?${next}`);
+              }}
+            >
+              Previous
+            </Button>
+            <Typography>Page {Math.floor(offset / 20) + 1}</Typography>
+            <Button
+              disabled={!result.value.pagination.has_more}
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.set("offset", String(offset + 20));
+                router.replace(`/transactions?${next}`);
+              }}
+            >
+              Next
+            </Button>
+          </Stack>
+        </>
+      )}
+    </Stack>
+  );
+}
+export function TransactionForm({
+  transaction,
+}: {
+  transaction?: TransactionResponse;
+}) {
+  const { accounts, currencies, categories, refresh } = useFinance();
+  const params = useSearchParams();
+  const router = useRouter();
+  const available = accounts.filter((a) => a.status === "active");
+  const first =
+    transaction?.account_id ||
+    Number(params.get("account_id")) ||
+    available[0]?.id ||
+    0;
+  const [type, setType] = useState<string>(
+    transaction?.type || params.get("type") || "expense",
+  );
+  const [accountId, setAccount] = useState(first);
+  const [currencyId, setCurrency] = useState(
+    transaction?.currency_id ||
+      accounts
+        .find((a) => a.id === first)
+        ?.currencies.find((c) => c.is_primary && c.status === "active")
+        ?.currency_id ||
+      0,
+  );
+  const [categoryId, setCategory] = useState<number | "">(
+    transaction?.category_id || "",
+  );
+  const [direction, setDirection] = useState(
+    transaction?.adjustment_direction || "increase",
+  );
+  const [amount, setAmount] = useState(transaction?.amount || "");
+  const [error, setError] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  const [unknown, setUnknown] = useState(false);
+  const submission = useRef(new LogicalSubmission());
+  const lock = useRef(false);
+  const original = useRef<Record<string, unknown> | null>(null);
+  if (type === "transfer") return <TransferForm />;
+  const account = accounts.find((a) => a.id === accountId);
+  const currency = currencies.find((c) => c.id === currencyId);
+  const position = account?.currencies.find(
+    (c) => c.currency_id === currencyId,
+  );
+  const back = safeReturn(params.get("returnTo"));
+  if (!available.length && !transaction)
+    return (
+      <Empty>
+        Create an active account before adding a transaction.{" "}
+        <Link href="/accounts/new">Add account</Link>
+      </Empty>
+    );
+  return (
+    <Stack spacing={3} sx={{ maxWidth: 720 }}>
+      <PageHeader
+        title={transaction ? "Edit transaction" : "Add transaction"}
+        description="Amounts are always positive. The type and adjustment direction determine the balance effect."
+      />
+      <Panel error={error}>
+        <Stack
+          component="form"
+          spacing={3}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (lock.current) return;
+            setError(undefined);
+            if (
+              !currency ||
+              !position ||
+              position.status !== "active" ||
+              account?.status !== "active"
+            ) {
+              setError(new Error("Choose an active account and currency."));
+              return;
+            }
+            if (!validAmount(amount, currency.decimal_places)) {
+              setError(
+                new Error(
+                  `Enter a positive amount with at most ${currency.decimal_places} decimal places.`,
+                ),
+              );
+              return;
+            }
+            const form = new FormData(e.currentTarget);
+            const input =
+              unknown && original.current
+                ? original.current
+                : {
+                    account_id: accountId,
+                    currency_id: currencyId,
+                    type,
+                    amount,
+                    transaction_date: new Date(
+                      String(form.get("date")),
+                    ).toISOString(),
+                    description: String(form.get("description")).trim(),
+                    notes: String(form.get("notes") || "") || null,
+                    category_id:
+                      type === "adjustment" ? null : Number(categoryId),
+                    ...(type === "adjustment"
+                      ? { adjustment_direction: direction }
+                      : transaction
+                        ? { adjustment_direction: null }
+                        : {}),
+                  };
+            original.current = input;
+            lock.current = true;
+            setBusy(true);
+            try {
+              const key = submission.current.begin(input);
+              await data(
+                transaction ? `transactions/${transaction.id}` : "transactions",
+                {
+                  method: transaction ? "PATCH" : "POST",
+                  json: input,
+                  headers: transaction ? {} : { "Idempotency-Key": key },
+                },
+              );
+              submission.current.resolved();
+              router.push(back);
+              refresh();
+            } catch (err) {
+              if (
+                err instanceof ApiError &&
+                (err.status === 0 || err.status >= 500)
+              ) {
+                submission.current.uncertain();
+                setUnknown(true);
+                setError(
+                  new Error(
+                    "The outcome is unknown. Keep these values and retry to resolve the original request.",
+                  ),
+                );
+              } else {
+                submission.current.resolved();
+                setUnknown(false);
+                setError(err);
+              }
+            } finally {
+              lock.current = false;
+              setBusy(false);
+            }
+          }}
+        >
+          <Box
+            component="fieldset"
+            disabled={busy || unknown}
+            sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}
+          >
+            <Stack spacing={3}>
+              <Select
+                label="Transaction type"
+                value={type}
+                onChange={(v) => {
+                  setType(v);
+                  setCategory("");
+                }}
+                required
+                options={(transaction
+                  ? ["income", "expense", "adjustment"]
+                  : ["income", "expense", "transfer", "adjustment"]
+                ).map((t) => ({ id: t, name: t }))}
+              />
+              <Select
+                label="Account"
+                value={accountId || ""}
+                onChange={(v) => {
+                  const id = Number(v);
+                  setAccount(id);
+                  setCurrency(
+                    accounts
+                      .find((a) => a.id === id)
+                      ?.currencies.find(
+                        (c) => c.is_primary && c.status === "active",
+                      )?.currency_id || 0,
+                  );
+                }}
+                required
+                options={available}
+              />
+              <Select
+                label="Currency"
+                value={currencyId || ""}
+                onChange={(v) => setCurrency(Number(v))}
+                required
+                options={(account?.currencies || [])
+                  .filter((c) => c.status === "active")
+                  .map((c) => ({ id: c.currency_id, name: c.code }))}
+              />
+              <TextField
+                name="amount"
+                label="Amount"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                inputMode="decimal"
+                helperText={
+                  currency
+                    ? `${currency.code} · Up to ${currency.decimal_places} decimal places`
+                    : "Select a currency"
+                }
+              />
+              {type === "adjustment" ? (
+                <>
+                  <Select
+                    label="Adjustment direction"
+                    required
+                    value={direction}
+                    onChange={setDirection}
+                    options={[
+                      { id: "increase", name: "Increase — add to balance" },
+                      {
+                        id: "decrease",
+                        name: "Decrease — subtract from balance",
+                      },
+                    ]}
+                  />
+                  <Alert severity="info">
+                    This correction will{" "}
+                    {direction === "increase" ? "add to" : "subtract from"} the
+                    balance. It does not count as income or spending. Explain
+                    the correction below.
+                  </Alert>
+                </>
+              ) : (
+                <Select
+                  label="Category"
+                  required
+                  value={categoryId}
+                  onChange={(v) => setCategory(Number(v))}
+                  options={categories
+                    .filter(
+                      (c) =>
+                        c.type === type &&
+                        (c.status === "active" ||
+                          (transaction?.category_id === c.id &&
+                            transaction.type === type)),
+                    )
+                    .map((c) => ({
+                      id: c.id,
+                      name:
+                        c.status === "active"
+                          ? c.name
+                          : `${c.name} (inactive historical category)`,
+                      disabled: c.status !== "active",
+                    }))}
+                />
+              )}
+              <TextField
+                type="datetime-local"
+                name="date"
+                label="Date and time (local)"
+                required
+                defaultValue={localDateTime(transaction?.transaction_date)}
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+              <TextField
+                name="description"
+                label={
+                  type === "adjustment"
+                    ? "Explanation for correction"
+                    : "Description"
+                }
+                required
+                defaultValue={transaction?.description}
+              />
+              <TextField
+                name="notes"
+                label="Notes (optional)"
+                multiline
+                minRows={2}
+                defaultValue={transaction?.notes}
+              />
+            </Stack>
+          </Box>
+          <ErrorNotice error={error} />
+          <Stack direction="row" spacing={2}>
+            <Button variant="contained" type="submit" disabled={busy}>
+              {busy
+                ? "Saving…"
+                : unknown
+                  ? "Retry original request"
+                  : "Save transaction"}
+            </Button>
+            <Button component={Link} href={back} disabled={busy || unknown}>
+              Cancel
+            </Button>
+          </Stack>
+        </Stack>
+      </Panel>
+    </Stack>
+  );
+}
+export function TransactionDetail({ id }: { id: string }) {
+  const result = useResource(async () => {
+    const transaction = await data<TransactionResponse>(`transactions/${id}`);
+    const transfer = transaction.transfer_id
+      ? await data<TransferResponse>(`transfers/${transaction.transfer_id}`)
+      : undefined;
+    return { transaction, transfer };
+  }, [id]);
+  const [edit, setEdit] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const { refresh, accounts, currencies } = useFinance();
+  const router = useRouter();
+  const params = useSearchParams();
+  const back = safeReturn(params.get("returnTo"));
+  if (!result.value)
+    return <ResourceState error={result.error} reload={result.reload} />;
+  const { transaction: t, transfer } = result.value;
+  if (edit)
+    return transfer ? (
+      <TransferForm transfer={transfer} />
+    ) : (
+      <TransactionForm transaction={t} />
+    );
+  const code = (id: number) =>
+    currencies.find((c) => c.id === id)?.code ||
+    accounts.flatMap((a) => a.currencies).find((c) => c.currency_id === id)
+      ?.code ||
+    "XXX";
+  const decimals = (id: number) =>
+    currencies.find((c) => c.id === id)?.decimal_places ??
+    accounts.flatMap((a) => a.currencies).find((c) => c.currency_id === id)
+      ?.decimal_places ??
+    2;
+  return (
+    <Stack spacing={3}>
+      <PageHeader
+        title={transfer ? "Transfer details" : "Transaction details"}
+        actions={
+          <>
+            <Button component={Link} href={back}>
+              Back to history
+            </Button>
+            {!t.is_opening_balance ? (
+              <>
+                <Button onClick={() => setEdit(true)}>
+                  Edit {transfer ? "transfer" : "transaction"}
+                </Button>
+                <Button color="error" onClick={() => setConfirm(true)}>
+                  Delete {transfer ? "transfer" : "transaction"}
+                </Button>
+              </>
+            ) : null}
+          </>
+        }
+      />
+      {transfer ? (
+        <Panel>
+          <Stack spacing={2}>
+            <Typography component="h2" variant="h6">
+              One linked transfer
+            </Typography>
+            <Typography>
+              From{" "}
+              {accounts.find((a) => a.id === transfer.source_account_id)?.name}:
+              −
+              {money(
+                transfer.source_amount,
+                code(transfer.source_currency_id),
+                decimals(transfer.source_currency_id),
+              )}
+            </Typography>
+            <Typography>
+              To{" "}
+              {
+                accounts.find((a) => a.id === transfer.destination_account_id)
+                  ?.name
+              }
+              : +
+              {money(
+                transfer.destination_amount,
+                code(transfer.destination_currency_id),
+                decimals(transfer.destination_currency_id),
+              )}
+            </Typography>
+            <Typography>
+              Exchange rate: {transfer.exchange_rate} destination units per
+              source unit
+            </Typography>
+            <Typography>{transfer.description}</Typography>
+            <Typography>{transfer.notes}</Typography>
+            <Typography>
+              {new Date(transfer.transfer_date).toLocaleString()}
+            </Typography>
+          </Stack>
+        </Panel>
+      ) : (
+        <>
+          <TransactionCards rows={[t]} returnTo={back} />
+          <Panel>
+            <Stack spacing={2}>
+              <Typography>Notes: {t.notes || "None"}</Typography>
+              <Typography>
+                Adjustment direction:{" "}
+                {t.adjustment_direction || "Not applicable"}
+              </Typography>
+              <Typography variant="body2">
+                Created {new Date(t.created_at).toLocaleString()} · Updated{" "}
+                {new Date(t.updated_at).toLocaleString()}
+              </Typography>
+            </Stack>
+          </Panel>
+        </>
+      )}
+      {t.is_opening_balance ? (
+        <Alert severity="info">
+          Opening entries are preserved. Add a balance adjustment to record a
+          correction.
+        </Alert>
+      ) : null}
+      <ErrorNotice error={error} />
+      <Dialog
+        open={confirm}
+        onClose={() => {
+          if (!busy) setConfirm(false);
+        }}
+        aria-labelledby="delete-title"
+      >
+        <DialogTitle id="delete-title">
+          Delete{" "}
+          {transfer ? "both linked transfer movements" : "this transaction"}?
+        </DialogTitle>
+        <DialogContent>
+          <Typography>
+            This reverses the balance effects and updates summaries.{" "}
+            {transfer ? "Both sides are deleted together." : ""}
+          </Typography>
+          <ErrorNotice error={error} />
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={busy} onClick={() => setConfirm(false)}>
+            Keep {transfer ? "transfer" : "transaction"}
+          </Button>
+          <Button
+            color="error"
+            disabled={busy}
+            onClick={async () => {
+              if (busy) return;
+              setBusy(true);
+              setError(undefined);
+              try {
+                await request(transferPath(t), { method: "DELETE" });
+                router.push(back);
+                refresh();
+              } catch (err) {
+                setError(err);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
+  );
+}

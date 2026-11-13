@@ -1,0 +1,153 @@
+erDiagram
+    %% MVP model. Section 10 of the PRD defines rules that relationships cannot show.
+    CategoryType {
+        string code PK "income | expense"
+    }
+    AccountCategory {
+        string code PK "transactional | savings"
+    }
+    PersonStatus {
+        string code PK "active | inactive"
+    }
+    AccountStatus {
+        string code PK "active | inactive | closed"
+    }
+    AccountCurrencyStatus {
+        string code PK "active | inactive"
+    }
+    CategoryStatus {
+        string code PK "active | inactive"
+    }
+    IdentityStatus {
+        string code PK "active | inactive"
+    }
+    TransactionType {
+        string code PK "income | expense | transfer_in | transfer_out | adjustment"
+    }
+    AdjustmentDirection {
+        string code PK "increase | decrease"
+    }
+    app_user {
+        int id PK
+        string email UK "required"
+        string username UK "required; different from email"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    user_identity {
+        int id PK
+        int user_id FK
+        string issuer "issuer + subject unique"
+        string subject "issuer + subject unique"
+        string status FK "identity status"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    Category {
+        int id PK
+        int user_id FK "nullable for system category"
+        string name "varchar 100"
+        string type FK "category type"
+        boolean is_system "default false"
+        string status FK "category status"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    Currency {
+        int id PK
+        string name "varchar 100"
+        string code UK "3-letter currency code"
+        smallint decimal_places "0-4"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    Person {
+        int id PK
+        int user_id FK
+        string name "varchar 150"
+        string alias "varchar 50, nullable"
+        string status FK "person status"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    AccountType {
+        int id PK
+        string name "varchar 100"
+        string category FK "account category"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    Account {
+        int id PK
+        string name "varchar 150"
+        string alias "varchar 50, nullable"
+        int account_type_id FK
+        int person_id FK
+        string status FK "account status"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    AccountCurrency {
+        int account_id PK,FK
+        int currency_id PK,FK
+        boolean is_primary "one active primary per account"
+        string status FK "account currency status"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    Transfer {
+        int id PK
+        int user_id FK
+        decimal exchange_rate "20,10; nullable"
+        timestamptz transfer_date
+        string description "varchar 300, nullable"
+        text notes "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    Transaction {
+        int id PK
+        timestamptz transaction_date
+        decimal amount "19,4; positive"
+        int account_id FK "account-currency pair"
+        int currency_id FK "account-currency pair"
+        int category_id FK "nullable"
+        int transfer_id FK "nullable"
+        string type FK "transaction type"
+        string adjustment_direction FK "nullable; adjustment only"
+        string description "varchar 300"
+        text notes "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "nullable"
+    }
+    IdentityStatus ||--o{ user_identity : "constrains status"
+    app_user ||--o{ user_identity : "authenticates through"
+    app_user ||--o{ Person : "manages"
+    app_user |o--o{ Category : "owns user categories"
+    app_user ||--o{ Transfer : "initiates"
+    PersonStatus ||--o{ Person : "constrains status"
+    CategoryType ||--o{ Category : "constrains type"
+    CategoryStatus ||--o{ Category : "constrains status"
+    AccountCategory ||--o{ AccountType : "constrains category"
+    Person ||--o{ Account : "owns"
+    AccountType ||--o{ Account : "classifies"
+    AccountStatus ||--o{ Account : "constrains status"
+    Account ||--|{ AccountCurrency : "supports"
+    Currency ||--o{ AccountCurrency : "is enabled for"
+    AccountCurrencyStatus ||--o{ AccountCurrency : "constrains status"
+    Account ||--o{ Transaction : "holds"
+    Currency ||--o{ Transaction : "denominates"
+    Category |o--o{ Transaction : "categorizes"
+    Transfer |o--o{ Transaction : "links two movements"
+    TransactionType ||--o{ Transaction : "constrains type"
+    AdjustmentDirection |o--o{ Transaction : "sets adjustment effect"

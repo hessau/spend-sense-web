@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="SpendSense final light and dark design token preview" />
+    <title>SpendSense Final Theme Preview</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page-bg: #eef2f6;
+        --ink: #17211b;
+        --muted: #64748b;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--page-bg);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+
+      button { font: inherit; }
+
+      .page { width: min(1280px, calc(100% - 40px)); margin: 0 auto; padding: 56px 0 80px; }
+      .intro { max-width: 760px; margin-bottom: 38px; }
+      .eyebrow { margin: 0 0 10px; color: #4d7c0f; font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+      h1, h2, h3, p { margin-top: 0; }
+      h1 { margin-bottom: 14px; font-size: clamp(2.3rem, 5vw, 4.4rem); letter-spacing: -.06em; line-height: .98; }
+      .intro p:not(.eyebrow) { margin-bottom: 0; color: #52605a; font-size: 1.08rem; }
+      .pairing { display: inline-flex; margin-top: 20px; padding: 9px 13px; border: 1px solid #c6d8c4; border-radius: 999px; background: #f3f8ed; color: #365314; font-size: .84rem; font-weight: 750; }
+      .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+      .theme { --primary: #4d7c0f; --secondary: #84cc16; --surface: #fffbeb; --raised: #fff; --text: #1c1917; --muted-text: #57534e; --border: #d6d3d1; --income: #15803d; --expense: #c2410c; --transfer: #0369a1; overflow: hidden; border: 1px solid var(--border); border-radius: 26px; background: var(--surface); box-shadow: 0 16px 45px rgba(15, 23, 42, .08); }
+      .theme.dark { --primary: #a3e635; --secondary: #65a30d; --surface: #101a15; --raised: #17251c; --text: #f5f7f4; --muted-text: #aebbb1; --border: #2b3a30; --income: #86efac; --expense: #fdba74; --transfer: #7dd3fc; color-scheme: dark; box-shadow: 0 18px 50px rgba(2, 8, 5, .24); }
+      .theme-header { padding: 28px 28px 22px; background: var(--raised); }
+      .theme-kicker { margin-bottom: 6px; color: var(--primary); font-size: .74rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+      .theme h2 { margin-bottom: 8px; color: var(--text); font-size: clamp(1.4rem, 3vw, 2rem); letter-spacing: -.045em; line-height: 1.08; }
+      .theme-description { min-height: 48px; margin-bottom: 0; color: var(--muted-text); font-size: .9rem; }
+      .theme-tag { display: inline-block; margin-top: 18px; padding: 6px 10px; border-radius: 999px; background: var(--primary); color: var(--tag-text, #fff); font-size: .72rem; font-weight: 850; }
+      .theme-content { padding: 22px 28px 28px; }
+      .label { margin-bottom: 11px; color: var(--text); font-size: .75rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+      .swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+      .swatch { min-width: 0; padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--border), transparent 20%); border-radius: 12px; background: var(--raised); color: var(--text); cursor: pointer; text-align: left; transition: transform 160ms ease, box-shadow 160ms ease; }
+      .swatch:hover, .swatch:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15, 23, 42, .14); outline: none; }
+      .swatch-color { display: block; height: 54px; background: var(--swatch); }
+      .swatch-detail { display: block; padding: 8px 9px 9px; }
+      .swatch-name, .swatch-value { display: block; }
+      .swatch-name { overflow: hidden; color: var(--muted-text); font-size: .68rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+      .swatch-value { margin-top: 2px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .68rem; font-weight: 700; }
+      .demo-stack { display: grid; gap: 14px; margin-top: 22px; }
+      .mini-card, .type-card, .token-card { border: 1px solid var(--border); border-radius: 18px; background: var(--raised); }
+      .mini-card { padding: 19px; }
+      .mini-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+      .mini-label { margin-bottom: 3px; color: var(--muted-text); font-size: .76rem; font-weight: 700; }
+      .mini-amount { color: var(--text); font-size: 1.65rem; font-weight: 800; letter-spacing: -.05em; }
+      .mini-badge { padding: 5px 8px; border-radius: 999px; background: color-mix(in srgb, var(--income), var(--raised) 86%); color: var(--income); font-size: .68rem; font-weight: 850; }
+      .progress { height: 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--primary), var(--raised) 84%); }
+      .progress span { display: block; width: 68%; height: 100%; border-radius: inherit; background: var(--primary); }
+      .transactions { display: grid; gap: 9px; margin-top: 16px; }
+      .transaction { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--border), transparent 20%); color: var(--text); font-size: .79rem; font-weight: 650; }
+      .transaction-name { display: flex; align-items: center; gap: 7px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--expense); }
+      .dot.income { background: var(--income); }
+      .amount { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 750; }
+      .amount.expense { color: var(--expense); }
+      .amount.income { color: var(--income); }
+      .type-card { padding: 17px; }
+      .type-card h3 { margin: 0 0 5px; color: var(--text); font-size: 1.32rem; letter-spacing: -.04em; }
+      .type-card p { margin: 0 0 10px; color: var(--muted-text); font-size: .82rem; }
+      .type-amount { color: var(--primary); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 1.05rem; font-weight: 750; }
+      .token-card { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 15px; }
+      .token-label { margin-bottom: 8px; color: var(--muted-text); font-size: .68rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+      .spacing-list { display: grid; gap: 5px; }
+      .spacing-row { display: flex; align-items: center; gap: 6px; color: var(--muted-text); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .61rem; }
+      .spacing-bar { width: var(--bar); min-width: 4px; height: 8px; border-radius: 999px; background: var(--primary); }
+      .radius-list { display: flex; flex-wrap: wrap; gap: 6px; }
+      .radius-box { display: grid; width: 30px; height: 30px; place-items: center; background: color-mix(in srgb, var(--secondary), var(--raised) 30%); color: var(--text); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .55rem; font-weight: 750; }
+      .footer { margin-top: 28px; color: var(--muted); font-size: .84rem; text-align: center; }
+      @media (max-width: 900px) { .themes { grid-template-columns: 1fr; } }
+      @media (max-width: 620px) { .page { width: min(100% - 24px, 1280px); padding-top: 32px; } .theme-header, .theme-content { padding-right: 18px; padding-left: 18px; } .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="intro">
+        <p class="eyebrow">SpendSense · Final design direction</p>
+        <h1>Sage, Cream, and Charcoal</h1>
+        <p>The selected SpendSense system uses a warm, grounded light theme and a calm forest-inspired dark theme. Both modes share the same visual language and semantic meaning.</p>
+        <div class="pairing">Light: Sage, Cream, and Charcoal · Dark: Forest Night and Sage</div>
+      </header>
+
+      <section class="themes" aria-label="Selected SpendSense themes">
+        <article class="theme" aria-labelledby="light-title">
+          <header class="theme-header">
+            <div class="theme-kicker">Light theme</div>
+            <h2 id="light-title">Sage, Cream, and Charcoal</h2>
+            <p class="theme-description">Warm, human, and grounded for everyday financial clarity.</p>
+            <span class="theme-tag">Selected light</span>
+          </header>
+          <div class="theme-content">
+            <div class="label">Color palette</div>
+            <div class="swatches">
+              <button class="swatch" style="--swatch: #4D7C0F" data-color="#4D7C0F"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Brand primary</span><span class="swatch-value">#4D7C0F</span></span></button>
+              <button class="swatch" style="--swatch: #84CC16" data-color="#84CC16"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Brand secondary</span><span class="swatch-value">#84CC16</span></span></button>
+              <button class="swatch" style="--swatch: #FFFBEB" data-color="#FFFBEB"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Surface base</span><span class="swatch-value">#FFFBEB</span></span></button>
+              <button class="swatch" style="--swatch: #1C1917" data-color="#1C1917"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Text primary</span><span class="swatch-value">#1C1917</span></span></button>
+              <button class="swatch" style="--swatch: #15803D" data-color="#15803D"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Income</span><span class="swatch-value">#15803D</span></span></button>
+              <button class="swatch" style="--swatch: #C2410C" data-color="#C2410C"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Expense</span><span class="swatch-value">#C2410C</span></span></button>
+              <button class="swatch" style="--swatch: #0369A1" data-color="#0369A1"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Transfer</span><span class="swatch-value">#0369A1</span></span></button>
+              <button class="swatch" style="--swatch: #A16207" data-color="#A16207"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Warning</span><span class="swatch-value">#A16207</span></span></button>
+            </div>
+            <div class="demo-stack">
+              <div class="mini-card"><div class="mini-top"><div><div class="mini-label">Available this month</div><div class="mini-amount">$2,450.00</div></div><span class="mini-badge">On track</span></div><div class="progress"><span></span></div><div class="transactions"><div class="transaction"><span class="transaction-name"><i class="dot"></i>Groceries</span><span class="amount expense">−$86.20</span></div><div class="transaction"><span class="transaction-name"><i class="dot income"></i>Salary</span><span class="amount income">+$3,200.00</span></div></div></div>
+              <div class="type-card"><h3 style="font-family: 'Plus Jakarta Sans', Inter, sans-serif">Make money clearer.</h3><p>See your spending, commitments, and progress in one calm view.</p><span class="type-amount">+$3,200.00</span></div>
+              <div class="token-card"><div><div class="token-label">Spacing</div><div class="spacing-list"><div class="spacing-row"><span class="spacing-bar" style="--bar: 4px"></span>4</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 8px"></span>8</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 16px"></span>16</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 24px"></span>24</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 32px"></span>32</div></div></div><div><div class="token-label">Radius</div><div class="radius-list"><span class="radius-box" style="border-radius: 10px">10</span><span class="radius-box" style="border-radius: 14px">14</span><span class="radius-box" style="border-radius: 18px">18</span><span class="radius-box" style="border-radius: 26px">26</span></div></div></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="theme dark" aria-labelledby="dark-title">
+          <header class="theme-header">
+            <div class="theme-kicker">Dark theme</div>
+            <h2 id="dark-title">Forest Night and Sage</h2>
+            <p class="theme-description">Low-glare, calm, and connected to the light theme through the same sage identity.</p>
+            <span class="theme-tag">Selected dark</span>
+          </header>
+          <div class="theme-content">
+            <div class="label">Color palette</div>
+            <div class="swatches">
+              <button class="swatch" style="--swatch: #A3E635" data-color="#A3E635"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Brand primary</span><span class="swatch-value">#A3E635</span></span></button>
+              <button class="swatch" style="--swatch: #65A30D" data-color="#65A30D"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Brand secondary</span><span class="swatch-value">#65A30D</span></span></button>
+              <button class="swatch" style="--swatch: #101A15" data-color="#101A15"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Surface base</span><span class="swatch-value">#101A15</span></span></button>
+              <button class="swatch" style="--swatch: #F5F7F4" data-color="#F5F7F4"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Text primary</span><span class="swatch-value">#F5F7F4</span></span></button>
+              <button class="swatch" style="--swatch: #86EFAC" data-color="#86EFAC"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Income</span><span class="swatch-value">#86EFAC</span></span></button>
+              <button class="swatch" style="--swatch: #FDBA74" data-color="#FDBA74"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Expense</span><span class="swatch-value">#FDBA74</span></span></button>
+              <button class="swatch" style="--swatch: #7DD3FC" data-color="#7DD3FC"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Transfer</span><span class="swatch-value">#7DD3FC</span></span></button>
+              <button class="swatch" style="--swatch: #FCD34D" data-color="#FCD34D"><span class="swatch-color"></span><span class="swatch-detail"><span class="swatch-name">Warning</span><span class="swatch-value">#FCD34D</span></span></button>
+            </div>
+            <div class="demo-stack">
+              <div class="mini-card"><div class="mini-top"><div><div class="mini-label">Available this month</div><div class="mini-amount">$2,450.00</div></div><span class="mini-badge">On track</span></div><div class="progress"><span></span></div><div class="transactions"><div class="transaction"><span class="transaction-name"><i class="dot"></i>Groceries</span><span class="amount expense">−$86.20</span></div><div class="transaction"><span class="transaction-name"><i class="dot income"></i>Salary</span><span class="amount income">+$3,200.00</span></div></div></div>
+              <div class="type-card"><h3 style="font-family: 'Plus Jakarta Sans', Inter, sans-serif">Make money clearer.</h3><p>See your spending, commitments, and progress in one calm view.</p><span class="type-amount">+$3,200.00</span></div>
+              <div class="token-card"><div><div class="token-label">Spacing</div><div class="spacing-list"><div class="spacing-row"><span class="spacing-bar" style="--bar: 4px"></span>4</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 8px"></span>8</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 16px"></span>16</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 24px"></span>24</div><div class="spacing-row"><span class="spacing-bar" style="--bar: 32px"></span>32</div></div></div><div><div class="token-label">Radius</div><div class="radius-list"><span class="radius-box" style="border-radius: 10px">10</span><span class="radius-box" style="border-radius: 14px">14</span><span class="radius-box" style="border-radius: 18px">18</span><span class="radius-box" style="border-radius: 26px">26</span></div></div></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <p class="footer">SpendSense design system · Final selected themes · Click a swatch to copy its hex value</p>
+    </main>
+
+    <script>
+      document.querySelectorAll(".swatch").forEach((swatch) => {
+        swatch.addEventListener("click", async () => {
+          const value = swatch.dataset.color;
+          const label = swatch.querySelector(".swatch-value");
+          const original = label.textContent;
+          try {
+            await navigator.clipboard.writeText(value);
+            label.textContent = "Copied!";
+            window.setTimeout(() => { label.textContent = original; }, 900);
+          } catch {
+            label.textContent = value;
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
