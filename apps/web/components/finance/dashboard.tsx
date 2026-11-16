@@ -9,6 +9,8 @@ import { dateQuery, money } from "../../lib/finance";
 import { useFinance } from "./workspace";
 import { Empty, Panel, ResourceState, Select, useResource } from "./shared";
 import { TransactionCards } from "./transactions";
+import { UpcomingCardPayments } from "./credit-cards/dashboard";
+import { isCard } from "../../lib/credit-cards/api";
 export function DashboardScreen() {
   const { accounts, currencies } = useFinance();
   const [account, setAccount] = useState("");
@@ -24,6 +26,7 @@ export function DashboardScreen() {
   const result = useResource(
     () => data<SummaryResponse>(`dashboard/summary?${query}`),
     [query.toString()],
+    ["dashboard"],
   );
   const code = (id: number) =>
     currencies.find((c) => c.id === id)?.code || "XXX";
@@ -96,6 +99,7 @@ export function DashboardScreen() {
           />
         </Box>
       </Panel>
+      <UpcomingCardPayments accountId={account} currencyId={currency} />
       {!accounts.length ? (
         <Empty>
           Start with your first account and its opening balances.{" "}
@@ -119,7 +123,7 @@ export function DashboardScreen() {
               gap: 3,
             }}
           >
-            {result.value.balances_by_currency.map((c) => (
+            {accounts.some(isCard) ? accounts.filter((a) => !isCard(a) && (!account || a.id === Number(account))).flatMap((a) => a.currencies.filter((c) => !currency || c.currency_id === Number(currency)).map((c) => <Panel key={`${a.id}-${c.currency_id}`}><Typography>{a.name} · Cash balance</Typography><Typography>{money(c.balance, c.code, c.decimal_places)}</Typography></Panel>)) : result.value.balances_by_currency.map((c) => (
               <Panel key={c.currency_id}>
                 <Stack spacing={1}>
                   <Typography color="text.secondary">
@@ -218,7 +222,7 @@ export function DashboardScreen() {
           </Typography>
           <Panel>
             <Stack spacing={2}>
-              {result.value.account_balances.map((c) => (
+              {result.value.account_balances.filter((c) => !accounts.some((a) => a.id === c.account_id && isCard(a))).map((c) => (
                 <Stack
                   key={`${c.account_id}-${c.currency_id}`}
                   direction="row"

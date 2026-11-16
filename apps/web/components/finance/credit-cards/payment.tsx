@@ -1,0 +1,149 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
+import { PageHeader } from "@spendsense/financial-components";
+import { cardApi } from "../../../lib/credit-cards/api";
+import type { Statement } from "../../../lib/credit-cards/models";
+import { localDateTime, validAmount } from "../../../lib/finance";
+import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
+import { useFinance } from "../workspace";
+import { useResource } from "../shared";
+import { useCardOperation } from "./operation";
+import { CardGate } from "./screens";
+import { CardAmount, ReadResult, readState } from "./views";
+
+export function CardPaymentScreen({ accountId, statementId }: { accountId: string; statementId: string }) {
+  return <CardGate accountId={accountId}>
+    <PaymentLoader accountId={accountId} statementId={statementId} />
+  </CardGate>;
+}
+function PaymentLoader({ accountId, statementId }: { accountId: string; statementId: string }) {
+  const result = useResource(() => cardApi.statement(accountId, statementId), [accountId, statementId], ["statements"], true);
+  return <ReadResult state={readState(result)}>
+    {(statement) => <PaymentForm statement={statement} />}
+  </ReadResult>;
+}
+function PaymentForm({ statement }: { statement: Statement }) {
+  const { accounts } = useFinance();
+  const router = useRouter();
+  const sources = accounts.filter((a) => a.id !== statement.account_id && a.status === "active" && a.category !== "credit" && a.currencies.some((c) => c.currency_id === statement.currency_id && c.status === "active"));
+  const [source, setSource] = useState(sources[0]?.id || 0);
+  const [amount, setAmount] = useState(statement.remaining_payment);
+  const [date, setDate] = useState(localDateTime());
+  const [description, setDescription] = useState("Card payment");
+  const [reviewed, setReviewed] = useState<string>();
+  const payload = {
+    source_account_id: source,
+    amount,
+    transfer_date: date ? new Date(date).toISOString() : "",
+    description,
+    expected_version: statement.version
+  };
+  const valid = sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
+  const operation = useCardOperation<Record<string, unknown>, unknown>({
+    scope: `card-payment:${statement.id}`,
+    path: `statements/${statement.id}/payments`,
+    onSuccess: () => {
+      refreshFinancialResources(cardMutationResources.payment);
+      router.push(`/accounts/${statement.account_id}/statements/${statement.id}`);
+    }
+  });
+  const preview = useResource(async () => valid ? cardApi.paymentPreview(statement.id, payload) : null, [statement.id, JSON.stringify(payload), valid], ["cards", "statements"]);
+  const reviewIdentity = JSON.stringify({ payload, preview: preview.value });
+  const reviewing = reviewed === reviewIdentity;
+  if (statement.status !== "closed" || !statement.capabilities.record_payment.allowed) return <Stack spacing={2}>
+    <Alert severity="info">
+      {statement.capabilities.record_payment.reason || "Payments can only be recorded for an eligible closed statement."}
+    </Alert>
+    {operation.notice}
+    <Button href={`/accounts/${statement.account_id}/statements/${statement.id}`}>Back to statement</Button>
+  </Stack>;
+  return <Stack
+    component="form"
+    spacing={3}
+    sx={{ maxWidth: 720 }}
+    onSubmit={(event) => {
+      event.preventDefault();
+      if (preview.value && valid) setReviewed(reviewIdentity);
+    }}
+  >
+    <PageHeader
+      title="Record card payment"
+      description={`${accounts.find((account) => account.id === statement.account_id)?.name || `Card ${statement.account_id}`} · Statement ${statement.id} · ${statement.currency_code}`}
+    />
+    <Typography>Remaining statement payment: <CardAmount amount={statement.remaining_payment} currency={statement} />
+    </Typography>
+    <Alert severity="info">This payment transfers money to the card and assigns it to this closed statement. It does not add an expense. Payments use the same currency and cannot exceed the remaining statement amount.</Alert>
+    {!sources.length ? <Alert severity="warning">No eligible source account has an active {statement.currency_code} balance.</Alert> : null}
+    <Stack
+      component="fieldset"
+      disabled={operation.locked || !operation.ready || reviewing}
+      spacing={3}
+      sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}
+    >
+      <TextField
+        select
+        label="Source account"
+        value={source}
+        onChange={(e) => setSource(Number(e.target.value))}
+        slotProps={{ select: { native: true } }}
+      >
+        {sources.map((a) => <option key={a.id} value={a.id}>
+          {a.name}
+        </option>)}
+      </TextField>
+      <TextField
+        label={`Payment amount (${statement.currency_code})`}
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        required
+        slotProps={{ htmlInput: { inputMode: "decimal" } }}
+      />
+      <TextField
+        type="datetime-local"
+        label="Payment date"
+        value={date}
+        onChange={(e) => setDate(e.target.value)}
+        required
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+      <TextField
+        label="Description"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        required
+      />
+    </Stack>
+    {valid && !operation.locked ? <ReadResult state={readState(preview)}>
+      {(value) => value ? <Stack role="status" spacing={1}>
+        <Typography>Source balance after payment: <CardAmount amount={value.source_balance_after} currency={value} />
+        </Typography>
+        <Typography>Card ledger balance after payment: <CardAmount amount={value.destination_balance_after} currency={value} />
+        </Typography>
+        <Typography>Intended allocation: <CardAmount amount={value.allocation_amount} currency={value} />
+        </Typography>
+        <Typography>Remaining statement payment: <CardAmount amount={value.remaining_payment_after} currency={value} />
+        </Typography>
+      </Stack> : null}
+    </ReadResult> : null}
+    {operation.pending ? <Typography>Original payment: {String(operation.pending.payload.amount)} {statement.currency_code} from account {String(operation.pending.payload.source_account_id)}.</Typography> : null}
+    {operation.notice}
+    {reviewing ? <>
+      <Alert severity="info">Review both account effects and the intended allocation above before confirming.</Alert>
+      <Stack direction="row" spacing={2}>
+        <Button disabled={operation.locked} onClick={() => setReviewed(undefined)}>Go back</Button>
+        <Button
+          variant="contained"
+          disabled={operation.locked || !preview.value}
+          onClick={() => void operation.submit({ ...payload, expected_version: preview.value!.statement_version })}
+        >Confirm payment</Button>
+      </Stack>
+    </> : <Button
+      type="submit"
+      variant="contained"
+      disabled={operation.locked || !operation.ready || !valid || !preview.value}
+    >Review payment</Button>}
+    <Button href={`/accounts/${statement.account_id}/statements/${statement.id}`}>Back to statement</Button>
+  </Stack>;
+}

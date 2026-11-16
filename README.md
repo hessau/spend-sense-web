@@ -34,6 +34,8 @@ AUTH0_AUDIENCE=your-spendsense-api-identifier
 
 Generate `AUTH0_SECRET` with `openssl rand -hex 32`. The API audience and tenant must match the backend's `OIDC_AUDIENCE` and `OIDC_ISSUER`. Use RS256 access tokens for the API. Enable refresh tokens/offline access for the custom API if you want session token renewal. Restart the frontend after changing configuration.
 
+Authorize the frontend application for **user-delegated access** to the custom API: in Auth0, open **Applications → APIs → your SpendSense API → Application Access**, edit the frontend application's access, and enable User-Delegated Access. An API using per-app authorization requires this explicit grant for the web application's client ID. If missing, Auth0 returns `invalid_request` with “Client … is not authorized to access resource server …” before showing the signup/login form. The frontend reports this configuration error and logs selected callback error fields in the Next.js server console; it does not log tokens or sessions.
+
 The official Auth0 Next.js SDK handles login, signup, callback, logout, encrypted HTTP-only sessions, and access-token renewal. Tokens stay on the server. `/api/backend/*` attaches the access token to allowlisted backend requests, checks mutation origins, preserves idempotency keys and request identifiers, and disables caching. `/auth/access-token` is disabled.
 
 The login page explains missing configuration. Finance routes require a session. The frontend loads the local profile first, sends only missing completion fields, and loads reference data only after completion. Provider email and completed fields are read-only. Backend identity/profile errors remain visible and request reauthentication when appropriate.
@@ -97,3 +99,11 @@ SPENDSENSE_E2E_STORAGE_STATE=.auth/complete.json SPENDSENSE_E2E_ALLOW_WRITES=1 p
 ```
 
 Onboarding additionally uses `SPENDSENSE_E2E_PENDING_STORAGE_STATE=.auth/pending.json`: capture a fresh authenticated user before completing its local profile. This scenario runs only on desktop, and needs a fresh pending user on subsequent runs. Set `SPENDSENSE_E2E_BASE_URL` to test an already-running deployed frontend. Tests create clearly named E2E financial records; closed accounts retain history, so use a disposable database. The write scenarios were not run without configured test sessions.
+
+## Credit-card extension
+
+The post-MVP card frontend adds overview, statements and installment routes under `/accounts/:id`, card setup/settings, expense previews with informational limit warnings, guided statement payments, existing-payment allocation and dashboard obligations. Card operation payloads and idempotency keys are retained in tab-scoped session storage for unknown-outcome recovery.
+
+Keep the server-only `CREDIT_CARD_EXPERIENCE_ENABLED=false` while the backend is being implemented. Disabled card routes show an unavailable message, the proxy rejects candidate endpoints, and legacy asset forms send their original DTOs. Storybook includes clearly labeled mock previews under **Credit cards / Experience**.
+
+The candidate adapter is isolated in `apps/web/lib/credit-cards`; it must be reconciled against the final backend OpenAPI before enabling live card workflows. See the [frontend integration contract](docs/contracts/credit-card-frontend.md), [implementation plan](docs/plans/credit-card-implementation.md), and [frontend validation record](docs/validation/credit-card-frontend.md). No backend implementation or migration is included here.

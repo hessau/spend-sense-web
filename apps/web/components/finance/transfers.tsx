@@ -53,11 +53,11 @@ function TransferEditor({
   recovered?: Recovery;
 }) {
   const initial = recovered?.payload || transfer;
-  const { accounts, currencies, refresh } = useFinance();
+  const { accounts, currencies, refresh, cardsEnabled } = useFinance();
   const params = useSearchParams();
   const router = useRouter();
   const back = safeReturn(params.get("returnTo"));
-  const available = accounts.filter((a) => a.status === "active");
+  const available = accounts.filter((a) => a.status === "active" && (cardsEnabled || a.category !== "credit"));
   const initialSource =
     initial?.source_account_id ||
     Number(params.get("account_id")) ||
@@ -168,6 +168,10 @@ function TransferEditor({
           onSubmit={(e) => {
             e.preventDefault();
             if (busy) return;
+            if (accounts.find((a) => a.id === source)?.category === "credit" || (accounts.find((a) => a.id === destination)?.category === "credit" && !same)) {
+              setError(new Error("Card payments require a different owned source account and matching currencies. Card cash advances are unavailable."));
+              return;
+            }
             if (
               !sc ||
               !dc ||
@@ -236,7 +240,7 @@ function TransferEditor({
                       setSource(id);
                       setSourceCurrency(primary(id));
                     }}
-                    options={available}
+                    options={available.filter((a) => a.category !== "credit")}
                   />
                   <Select
                     label="Source currency"

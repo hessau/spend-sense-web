@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError } from "../../lib/api/client";
+import { refreshEvent, type FinancialResource } from "../../lib/financial-refresh";
 export function ErrorNotice({ error }: { error: unknown }) {
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -187,11 +188,16 @@ export function Select({
 export function useResource<T>(
   load: () => Promise<T>,
   dependencies: unknown[],
+  resources: readonly FinancialResource[] = [],
+  keepDuringRefresh = false,
 ) {
   const [revision, revise] = useState(0);
+  const resourceKey = JSON.stringify(resources);
+  const dependencyKey = JSON.stringify(dependencies);
   const key = JSON.stringify([...dependencies, revision]);
   const [result, setResult] = useState<{
     key: string;
+    dependencyKey: string;
     value?: T;
     error?: unknown;
   }>();
@@ -199,10 +205,10 @@ export function useResource<T>(
     let live = true;
     load()
       .then((value) => {
-        if (live) setResult({ key, value });
+        if (live) setResult({ key, dependencyKey, value });
       })
       .catch((error) => {
-        if (live) setResult({ key, error });
+        if (live) setResult((previous) => ({ key, dependencyKey, error, value: keepDuringRefresh && previous?.dependencyKey === dependencyKey ? previous.value : undefined }));
       });
     return () => {
       live = false;
@@ -211,9 +217,19 @@ export function useResource<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const reload = useCallback(() => revise((v) => v + 1), []);
+  useEffect(() => {
+    const subscriptions = JSON.parse(resourceKey) as FinancialResource[];
+    const refresh = (event: Event) => {
+      const changed = (event as CustomEvent<FinancialResource[]>).detail;
+      if (subscriptions.some((resource) => changed.includes(resource))) reload();
+    };
+    window.addEventListener(refreshEvent, refresh);
+    return () => window.removeEventListener(refreshEvent, refresh);
+  }, [resourceKey, reload]);
   return {
-    value: result?.key === key ? result.value : undefined,
+    value: result?.key === key || (keepDuringRefresh && result?.dependencyKey === dependencyKey) ? result?.value : undefined,
     error: result?.key === key ? result.error : undefined,
+    stale: !!result?.value && (result.key !== key || !!result.error),
     reload,
   };
 }

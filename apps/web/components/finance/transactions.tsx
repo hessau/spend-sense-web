@@ -42,6 +42,9 @@ import {
   useResource,
 } from "./shared";
 import { TransferForm } from "./transfers";
+import { isCard } from "../../lib/credit-cards/api";
+import type { CardTransaction, CardTransfer } from "../../lib/credit-cards/models";
+import { CardPurchaseForm } from "./credit-cards/purchase";
 
 export function TransactionCards({
   rows,
@@ -84,6 +87,7 @@ export function TransactionCards({
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
                   <Chip size="small" label={t.type.replaceAll("_", " ")} />
+                  {(t as CardTransaction).installment_plan_id ? <Link href={`/accounts/${t.account_id}/installments/${(t as CardTransaction).installment_plan_id}`}><Chip size="small" label="Installments · view plan" /></Link> : null}
                   {t.category_id ? (
                     <Chip
                       size="small"
@@ -131,6 +135,7 @@ export function TransactionsScreen() {
   const result = useResource(
     () => request<TransactionListEnvelope>(`transactions?${query}`),
     [query.toString()],
+    ["transactions"],
   );
   function filter(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -267,7 +272,7 @@ export function TransactionForm({
 }: {
   transaction?: TransactionResponse;
 }) {
-  const { accounts, currencies, categories, refresh } = useFinance();
+  const { accounts, currencies, categories, refresh, cardsEnabled } = useFinance();
   const params = useSearchParams();
   const router = useRouter();
   const available = accounts.filter((a) => a.status === "active");
@@ -308,6 +313,9 @@ export function TransactionForm({
     (c) => c.currency_id === currencyId,
   );
   const back = safeReturn(params.get("returnTo"));
+  if (account && isCard(account) && cardsEnabled && type === "expense") return <CardPurchaseForm key={`${account.id}:${transaction?.id || "new"}`} account={account} transaction={transaction} onAccount={setAccount} onType={setType} />;
+  if (account && isCard(account) && !cardsEnabled) return <Alert severity="info">Card purchases are not available yet.</Alert>;
+  if (account && isCard(account) && type !== "expense") return <Stack spacing={2}><Alert severity="info">Use a card purchase or incoming payment. Card income and balance corrections require an approved correction flow.</Alert><Button onClick={() => setType("expense")}>Add purchase</Button><Button href={`/accounts/${account.id}`}>Back to card</Button></Stack>;
   if (!available.length && !transaction)
     return (
       <Empty>
@@ -563,7 +571,7 @@ export function TransactionDetail({ id }: { id: string }) {
       ? await data<TransferResponse>(`transfers/${transaction.transfer_id}`)
       : undefined;
     return { transaction, transfer };
-  }, [id]);
+  }, [id], ["transactions"]);
   const [edit, setEdit] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -575,6 +583,10 @@ export function TransactionDetail({ id }: { id: string }) {
   if (!result.value)
     return <ResourceState error={result.error} reload={result.reload} />;
   const { transaction: t, transfer } = result.value;
+  const touchesCard = accounts.some((a) => isCard(a) && (a.id === t.account_id || a.id === transfer?.source_account_id || a.id === transfer?.destination_account_id));
+  const capabilities = transfer ? (transfer as CardTransfer).capabilities : (t as CardTransaction).capabilities;
+  const canEdit = !touchesCard || capabilities?.edit.allowed === true;
+  const canDelete = !touchesCard || capabilities?.delete.allowed === true;
   if (edit)
     return transfer ? (
       <TransferForm transfer={transfer} />
@@ -602,10 +614,10 @@ export function TransactionDetail({ id }: { id: string }) {
             </Button>
             {!t.is_opening_balance ? (
               <>
-                <Button onClick={() => setEdit(true)}>
+                <Button disabled={!canEdit} onClick={() => setEdit(true)}>
                   Edit {transfer ? "transfer" : "transaction"}
                 </Button>
-                <Button color="error" onClick={() => setConfirm(true)}>
+                <Button color="error" disabled={!canDelete} onClick={() => setConfirm(true)}>
                   Delete {transfer ? "transfer" : "transaction"}
                 </Button>
               </>
@@ -613,6 +625,8 @@ export function TransactionDetail({ id }: { id: string }) {
           </>
         }
       />
+      {touchesCard && (!canEdit || !canDelete) ? <Alert severity="info">{capabilities?.edit.reason || capabilities?.delete.reason || "Card purchase and allocated-payment changes follow server lifecycle rules. Unsupported corrections are unavailable."}</Alert> : null}
+      {(t as CardTransaction).installment_plan_id ? <Button component={Link} href={`/accounts/${t.account_id}/installments/${(t as CardTransaction).installment_plan_id}`}>View installment plan</Button> : null}
       {transfer ? (
         <Panel>
           <Stack spacing={2}>

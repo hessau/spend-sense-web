@@ -20,13 +20,28 @@ export function getAuth() {
     },
     enableAccessTokenEndpoint: false,
     signInReturnToPath: "/dashboard",
-    onCallback: async (error) =>
-      NextResponse.redirect(
-        new URL(
-          error ? "/login?error=authentication" : "/dashboard",
-          process.env.APP_BASE_URL!,
-        ),
-      ),
+    onCallback: async (error) => {
+      let destination = "/dashboard";
+      if (error) {
+        const cause = error.cause instanceof Error ? error.cause : undefined;
+        // Log selected diagnostic fields, never the callback URL, tokens or session.
+        console.error("[auth] Sign-in callback failed", {
+          code: error.code,
+          message: error.message,
+          causeCode: cause && "code" in cause ? cause.code : undefined,
+          causeMessage: cause?.message,
+        });
+        const apiAccessDenied = cause?.message.includes(
+          "is not authorized to access resource server",
+        );
+        destination = apiAccessDenied
+          ? "/login?error=api_access"
+          : "/login?error=authentication";
+      }
+      return NextResponse.redirect(
+        new URL(destination, process.env.APP_BASE_URL!),
+      );
+    },
   });
   return client;
 }

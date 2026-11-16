@@ -25,7 +25,7 @@ export default async function ProtectedLayout({
       <PageContainer
         sx={{ py: { xs: 3, md: 5 }, "& h1": { overflowWrap: "anywhere" } }}
       >
-        <Workspace>{children}</Workspace>
+        <Workspace cardsEnabled={process.env.CREDIT_CARD_EXPERIENCE_ENABLED === "true"}>{children}</Workspace>
       </PageContainer>
     </WebAppShell>
   );

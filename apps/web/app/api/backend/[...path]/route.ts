@@ -3,6 +3,7 @@ import { getApiBaseUrl } from "../../../../lib/env";
 
 const allowed =
   /^(me\/profile|currencies|account-types|categories(?:\/\d+(?:\/(?:deactivate|reactivate))?)?|accounts(?:\/\d+(?:\/(?:close|deactivate|reactivate|currencies(?:\/\d+(?:\/(?:deactivate|make-primary))?)?))?)?|transactions(?:\/\d+)?|transfers(?:\/\d+)?|dashboard\/summary)$/;
+const cardRoutes = /^(?:accounts\/\d+\/(?:credit-card-summary|credit-card-settings|credit-impact-preview|installment-preview|installment-plans|statements|unallocated-card-payments)|statements\/\d+(?:\/(?:items|payments|payment-preview|payment-allocations|close))?|installment-plans\/\d+(?:\/installments)?)$/;
 async function handler(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
@@ -21,7 +22,7 @@ async function handler(
       "Please submit this request from SpendSense.",
     );
   const path = (await context.params).path.join("/");
-  if (!allowed.test(path)) return fail(404, "not_found", "Resource not found.");
+  if (!allowed.test(path) && !(process.env.CREDIT_CARD_EXPERIENCE_ENABLED === "true" && cardRoutes.test(path))) return fail(404, "not_found", "Resource not found.");
   if (!authConfigured() || !(await getAuth().getSession()))
     return fail(401, "unauthorized", "Please log in to continue.");
   let token: string;

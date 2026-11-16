@@ -29,7 +29,9 @@ export default async function Login({
       ) : null}
       {params.error ? (
         <Alert severity="error">
-          We couldn’t complete sign-in. Please try again.
+          {params.error === "api_access"
+            ? "Sign-in is unavailable because this application is not authorized to access the SpendSense API. The administrator needs to enable user-delegated access in Auth0."
+            : "We couldn’t complete sign-in. Please try again."}
         </Alert>
       ) : null}
       <Paper sx={{ p: 3 }}>

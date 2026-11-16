@@ -9,6 +9,7 @@ import {
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import { usePathname, useRouter } from "next/navigation";
 import { data } from "../../lib/api/browser";
+import { refreshFinancialResources } from "../../lib/financial-refresh";
 import type {
   AccountResponse,
   AccountType,
@@ -31,6 +32,7 @@ export type ReferenceData = {
   types: AccountType[];
   categories: Category[];
   refresh: () => void;
+  cardsEnabled: boolean;
 };
 const Context = createContext<ReferenceData | null>(null);
 export function useFinance() {
@@ -38,7 +40,7 @@ export function useFinance() {
   if (!value) throw new Error("Financial reference data is unavailable.");
   return value;
 }
-export function Workspace({ children }: { children: ReactNode }) {
+export function Workspace({ children, cardsEnabled = false }: { children: ReactNode; cardsEnabled?: boolean }) {
   const profile = useResource(() => data<ProfileResponse>("me/profile"), []);
   const reloadProfile = profile.reload;
   const path = usePathname();
@@ -63,7 +65,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       </Stack>
     );
   return (
-    <ReferenceProvider userId={profile.value.user.id}>
+    <ReferenceProvider key={profile.value.user.id} userId={profile.value.user.id} cardsEnabled={cardsEnabled}>
       {children}
     </ReferenceProvider>
   );
@@ -71,9 +73,11 @@ export function Workspace({ children }: { children: ReactNode }) {
 function ReferenceProvider({
   children,
   userId,
+  cardsEnabled,
 }: {
   children: ReactNode;
   userId: number;
+  cardsEnabled: boolean;
 }) {
   const [success, setSuccess] = useState(false);
   const refs = useResource(async () => {
@@ -84,7 +88,7 @@ function ReferenceProvider({
       data<Category[]>("categories"),
     ]);
     return { accounts, currencies, types, categories };
-  }, []);
+  }, [], ["accounts", "categories"], true);
   if (!refs.value)
     return <ResourceState error={refs.error} reload={refs.reload} />;
   return (
@@ -92,9 +96,10 @@ function ReferenceProvider({
       value={{
         ...refs.value,
         userId,
+        cardsEnabled,
         refresh: () => {
           setSuccess(true);
-          refs.reload();
+          refreshFinancialResources(["accounts", "categories", "transactions", "dashboard", "cards", "statements", "plans", "allocations"]);
         },
       }}
     >
@@ -105,9 +110,10 @@ function ReferenceProvider({
           onClose={() => setSuccess(false)}
           sx={{ mb: 3 }}
         >
-          Changes saved. Your financial information is up to date.
+          Changes saved. Refreshing your financial information.
         </Alert>
       ) : null}
+      <ErrorNotice error={refs.error} />
       {children}
     </Context.Provider>
   );

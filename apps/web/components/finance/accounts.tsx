@@ -25,6 +25,9 @@ import type {
 import { money, validAmount } from "../../lib/finance";
 import { TransactionCards } from "./transactions";
 import { useFinance } from "./workspace";
+import { isCard } from "../../lib/credit-cards/api";
+import { CardSetupForm } from "./credit-cards/settings";
+import { CardOverviewScreen, CardAccountTile } from "./credit-cards/screens";
 import {
   Field as TextField,
   Empty,
@@ -43,7 +46,7 @@ export function AccountForm({
   account?: AccountResponse;
   onboarding?: boolean;
 }) {
-  const { currencies, types, refresh } = useFinance();
+  const { currencies, types, refresh, cardsEnabled } = useFinance();
   const router = useRouter();
   const [selected, setSelected] = useState<number[]>(
     currencies[0] ? [currencies[0].id] : [],
@@ -51,6 +54,9 @@ export function AccountForm({
   const [primary, setPrimary] = useState(currencies[0]?.id || 0);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const [typeId, setTypeId] = useState(account?.account_type_id || types.find((t) => ["transactional", "savings"].includes(t.category))?.id || 0);
+  const cardType = types.find((t) => t.id === typeId && t.category === "credit");
+  if (cardsEnabled && cardType && !account) return <CardSetupForm type={cardType} onBack={() => setTypeId(types.find((t) => t.category !== "credit")?.id || 0)} />;
   return (
     <Stack spacing={3} sx={{ maxWidth: 720 }}>
       <PageHeader
@@ -146,11 +152,12 @@ export function AccountForm({
             name="account_type_id"
             label="Account type"
             required
-            defaultValue={account?.account_type_id || types[0]?.id}
+            value={typeId}
+            onChange={(event) => setTypeId(Number(event.target.value))}
             slotProps={{ select: { native: true } }}
           >
             {types
-              .filter((t) => ["transactional", "savings"].includes(t.category))
+              .filter((t) => ["transactional", "savings"].includes(t.category) || (cardsEnabled && !account && t.category === "credit"))
               .map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -274,6 +281,7 @@ export function AccountsScreen() {
           options={[
             { id: "transactional", name: "Transactional" },
             { id: "savings", name: "Savings" },
+            { id: "credit", name: "Credit cards" },
           ]}
         />
         <Select
@@ -317,7 +325,7 @@ export function AccountsScreen() {
                   {a.alias ? `${a.alias} · ` : ""}
                   {a.account_type_name} · {a.category}
                 </Typography>
-                {a.currencies.map((c) => (
+                {isCard(a) ? <CardAccountTile account={a} /> : a.currencies.map((c) => (
                   <Stack
                     key={c.currency_id}
                     direction="row"
@@ -358,6 +366,7 @@ export function AccountDetail({
   const result = useResource(
     () => data<AccountResponse>(`accounts/${id}`),
     [id],
+    ["accounts"],
   );
   const { currencies, refresh } = useFinance();
   const [action, setAction] = useState<{
@@ -372,6 +381,7 @@ export function AccountDetail({
   if (!result.value)
     return <ResourceState error={result.error} reload={result.reload} />;
   const a = result.value;
+  if (isCard(a)) return <CardOverviewScreen account={a} edit={edit} />;
   if (edit && a.status !== "closed") return <AccountForm account={a} />;
   const closed = a.status === "closed";
   const activeCount = a.currencies.filter((c) => c.status === "active").length;
@@ -646,6 +656,7 @@ function AccountHistory({ id }: { id: string }) {
         `transactions?account_id=${id}&limit=5&sort=date_desc`,
       ),
     [id],
+    ["transactions"],
   );
   if (!result.value)
     return <ResourceState error={result.error} reload={result.reload} />;

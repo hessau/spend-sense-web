@@ -14,9 +14,27 @@ const context = (path: string) => ({
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
 describe("server authentication boundary", () => {
+  it("keeps proposed card endpoints disabled by default", async () => {
+    vi.stubEnv("CREDIT_CARD_EXPERIENCE_ENABLED", "false");
+    const result = await GET(new Request("http://localhost/api/backend/accounts/10/credit-card-summary"), context("accounts/10/credit-card-summary"));
+    expect(result.status).toBe(404);
+    expect(auth.getAccessToken).not.toHaveBeenCalled();
+  });
+  it("authenticates enabled card endpoints and forwards recovery keys", async () => {
+    vi.stubEnv("CREDIT_CARD_EXPERIENCE_ENABLED", "true");
+    auth.getSession.mockResolvedValue({ user: { sub: "user" } });
+    auth.getAccessToken.mockResolvedValue({ token: "server-only-token" });
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ data: { id: 301 } }, { status: 201 }));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await POST(new Request("http://localhost/api/backend/statements/201/payments", { method: "POST", headers: { origin: "http://localhost", "Idempotency-Key": "original-payment" }, body: JSON.stringify({ amount: "100.00" }) }), context("statements/201/payments"));
+    expect(result.status).toBe(201);
+    expect(fetcher.mock.calls[0]![1].headers.get("Idempotency-Key")).toBe("original-payment");
+    expect(fetcher.mock.calls[0]![0].toString()).toBe("http://backend.test/v1/statements/201/payments");
+  });
   it("rejects requests without a user session", async () => {
     auth.getSession.mockResolvedValue(null);
     const result = await GET(
