@@ -32,14 +32,18 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
   const [result, setResult] = useState<CardTransaction>();
   const settings = useResource(() => cardApi.settings(account.id), [account.id], ["cards"]);
   const summary = useResource(() => cardApi.summary(account.id), [account.id], ["cards"]);
-  const valid = !!currency && validAmount(amount, currency.decimal_places) && !!date && !!category && !!description.trim() && (!financed || (/^\d+$/.test(count) && Number(count) >= 2 && !!firstDate));
-  const previewInput = {
-    currency_id: currency?.currency_id,
+  const valid = !!currency && validAmount(amount, currency.decimal_places) && !!date && !!category && !!description.trim() && (!financed || (/^\d+$/.test(count) && Number(count) >= 2 && Number(count) <= 120));
+  const previewInput = financed ? {
+    currency_id: currency?.currency_id || 0,
     amount,
-    purchase_date: date ? new Date(date).toISOString() : "",
+    transaction_date: date ? new Date(date).toISOString() : "",
+    installment_count: Number(count),
+    ...(firstDate ? { first_billing_date: firstDate } : {}),
+    expected_settings_version: settings.value?.version || 0,
+  } : {
+    currency_id: currency?.currency_id || 0,
+    amount,
     ...(transaction ? { transaction_id: transaction.id } : {}),
-    ...(financed ? { installment_count: Number(count), first_billing_date: firstDate } : {}),
-    expected_settings_version: settings.value?.version
   };
   // All financial inputs and the authoritative balance/settings revision take
   // part in request identity; useResource ignores superseded responses.
@@ -57,7 +61,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
     ...(financed ? {
       installment_plan: {
         installment_count: Number(count),
-        first_billing_date: firstDate,
+        ...(firstDate ? { first_billing_date: firstDate } : {}),
         expected_settings_version: preview.value?.settings_version
       }
     } : {}),
@@ -68,7 +72,8 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
     path: transaction ? `transactions/${transaction.id}` : "transactions",
     method: transaction ? "PATCH" : "POST",
     onSuccess: (saved) => {
-      setResult(saved);
+      setResult({ ...saved, installment_plan_id: saved.installment_plan?.id ?? null,
+        credit_impact: saved.credit_impact && currency ? { ...saved.credit_impact, currency_code: currency.code, decimal_places: currency.decimal_places } : null });
       refreshFinancialResources(cardMutationResources.purchase);
     }
   });
@@ -168,7 +173,10 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
         value={category}
         onChange={(e) => setCategory(Number(e.target.value))}
         required
-        slotProps={{ select: { native: true } }}
+        slotProps={{
+          select: { native: true },
+          inputLabel: { shrink: true },
+        }}
       >
         <option value="">Choose category</option>
         {categories.filter((c) => c.type === "expense" && c.status === "active").map((c) => <option key={c.id} value={c.id}>
@@ -198,14 +206,13 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
           value={count}
           onChange={(e) => setCount(e.target.value)}
           required
-          slotProps={{ htmlInput: { min: 2, step: 1 } }}
+          slotProps={{ htmlInput: { min: 2, max: 120, step: 1 } }}
         />
         <TextField
-          label="First billing date"
+          label="First billing date (optional)"
           type="date"
           value={firstDate}
           onChange={(e) => setFirstDate(e.target.value)}
-          required
           slotProps={{ inputLabel: { shrink: true } }}
           helperText="The backend validates the first eligible period in the card’s billing timezone."
         />

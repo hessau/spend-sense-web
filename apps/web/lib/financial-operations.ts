@@ -26,3 +26,17 @@ export function hasUnknownOutcome(error: unknown) {
 export function objectPayload(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
+
+export type LimitChange = { credit_limit: string | null; expected_version: number };
+export function limitChange(value: unknown): value is LimitChange {
+  return objectPayload(value) && Number.isSafeInteger(value.expected_version) && Number(value.expected_version) > 0 &&
+    (value.credit_limit === null || (typeof value.credit_limit === "string" && /^\d+(\.\d+)?$/.test(value.credit_limit)));
+}
+export function sameLimit(a: string | null, b: string | null) {
+  if (a === null || b === null) return a === b;
+  const normalized = (s: string) => {
+    const [whole = "0", fraction = ""] = s.split(".");
+    return `${whole.replace(/^0+(?=\d)/, "")}.${fraction.replace(/0+$/, "")}`;
+  };
+  return normalized(a) === normalized(b);
+}

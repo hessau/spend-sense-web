@@ -29,7 +29,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
   const router = useRouter();
   const sources = accounts.filter((a) => a.id !== statement.account_id && a.status === "active" && a.category !== "credit" && a.currencies.some((c) => c.currency_id === statement.currency_id && c.status === "active"));
   const [source, setSource] = useState(sources[0]?.id || 0);
-  const [amount, setAmount] = useState(statement.remaining_payment);
+  const [amount, setAmount] = useState(statement.remaining_payment ?? "");
   const [date, setDate] = useState(localDateTime());
   const [description, setDescription] = useState("Card payment");
   const [reviewed, setReviewed] = useState<string>();
@@ -37,8 +37,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
     source_account_id: source,
     amount,
     transfer_date: date ? new Date(date).toISOString() : "",
-    description,
-    expected_version: statement.version
+    description
   };
   const valid = sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
   const operation = useCardOperation<Record<string, unknown>, unknown>({
@@ -49,7 +48,13 @@ function PaymentForm({ statement }: { statement: Statement }) {
       router.push(`/accounts/${statement.account_id}/statements/${statement.id}`);
     }
   });
-  const preview = useResource(async () => valid ? cardApi.paymentPreview(statement.id, payload) : null, [statement.id, JSON.stringify(payload), valid], ["cards", "statements"]);
+  const preview = useResource(async () => {
+    if (!valid) return null;
+    const value = await cardApi.paymentPreview(statement.id, { source_account_id: source, amount, transfer_date: payload.transfer_date });
+    if (value.source_account_id !== source || value.destination_account_id !== statement.account_id || value.currency_code !== statement.currency_code || value.decimal_places !== statement.decimal_places)
+      throw new Error("The payment preview does not match this statement and source account.");
+    return value;
+  }, [statement.id, statement.version, statement.remaining_payment, JSON.stringify(payload), valid], ["cards", "statements"]);
   const reviewIdentity = JSON.stringify({ payload, preview: preview.value });
   const reviewing = reviewed === reviewIdentity;
   if (statement.status !== "closed" || !statement.capabilities.record_payment.allowed) return <Stack spacing={2}>
@@ -136,7 +141,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
         <Button
           variant="contained"
           disabled={operation.locked || !preview.value}
-          onClick={() => void operation.submit({ ...payload, expected_version: preview.value!.statement_version })}
+          onClick={() => void operation.submit(payload)}
         >Confirm payment</Button>
       </Stack>
     </> : <Button

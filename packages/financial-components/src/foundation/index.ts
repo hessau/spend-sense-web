@@ -28,3 +28,5 @@ export {
   SpendSenseTextField
 } from "./ui-primitives";
 export type { ResponsiveTableProps } from "./ui-primitives";
+export { DatePicker } from "./date-picker";
+export type { DatePickerProps } from "./date-picker";

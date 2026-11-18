@@ -98,7 +98,7 @@ Log in as a **test user**, complete its profile, then close the codegen browser.
 SPENDSENSE_E2E_STORAGE_STATE=.auth/complete.json SPENDSENSE_E2E_ALLOW_WRITES=1 pnpm test:e2e
 ```
 
-Onboarding additionally uses `SPENDSENSE_E2E_PENDING_STORAGE_STATE=.auth/pending.json`: capture a fresh authenticated user before completing its local profile. This scenario runs only on desktop, and needs a fresh pending user on subsequent runs. Set `SPENDSENSE_E2E_BASE_URL` to test an already-running deployed frontend. Tests create clearly named E2E financial records; closed accounts retain history, so use a disposable database. The write scenarios were not run without configured test sessions.
+Onboarding additionally uses `SPENDSENSE_E2E_PENDING_STORAGE_STATE=.auth/pending.json`: capture a fresh authenticated user before completing its local profile. This scenario runs only on desktop, and needs a fresh pending user on subsequent runs. Set `SPENDSENSE_E2E_BASE_URL` to test an already-running deployed frontend. Tests create clearly named E2E financial records; closed accounts retain history, so use a disposable database. The authenticated card and cash write scenarios passed against an isolated database; see the credit card validation record. Fresh-user onboarding remains a separately configured scenario.
 
 ## Credit-card extension
 
@@ -107,3 +107,15 @@ The post-MVP card frontend adds overview, statements and installment routes unde
 Keep the server-only `CREDIT_CARD_EXPERIENCE_ENABLED=false` while the backend is being implemented. Disabled card routes show an unavailable message, the proxy rejects candidate endpoints, and legacy asset forms send their original DTOs. Storybook includes clearly labeled mock previews under **Credit cards / Experience**.
 
 The candidate adapter is isolated in `apps/web/lib/credit-cards`; it must be reconciled against the final backend OpenAPI before enabling live card workflows. See the [frontend integration contract](docs/contracts/credit-card-frontend.md), [implementation plan](docs/plans/credit-card-implementation.md), and [frontend validation record](docs/validation/credit-card-frontend.md). No backend implementation or migration is included here.
+
+## Credit card integration and enablement
+
+Card UI/API integration is implemented behind the server-only `CREDIT_CARD_EXPERIENCE_ENABLED` flag. Its default remains off. Configuration belongs in **apps/web/.env.local**; restart the frontend after changing it. Do not change `API_BASE_URL` to include `/v1`.
+
+Deploy the compatible backend (including payment preview) first, then the frontend with cards disabled. In a dedicated authenticated test environment, enable the flag and complete the [connected checks](docs/validation/credit-card-frontend.md) before intended rollout. The [contract](docs/contracts/credit-card-frontend.md) documents actual requests, nulls, capability names and recovery guarantees. Card metadata edits, unsupported financial corrections and billing-calendar edits remain unavailable.
+
+The current all-off flag also hides existing card obligations, payments and recovery access. Follow the release runbook and exercise a compatible rollback preserving those paths before enabling production cards. Authenticated local card/cash journeys, recovery, ownership, accessibility and disposable restore checks now pass; see the validation record. Production adoption remains separate.
+
+The connected card spec is `apps/web/e2e/credit-cards.spec.ts`. Use `SPENDSENSE_E2E_BASE_URL`, a local `SPENDSENSE_E2E_STORAGE_STATE` file for a dedicated Auth0 test user, and `SPENDSENSE_E2E_ALLOW_WRITES=1`. The target must have cards enabled and an isolated database. The historical billing scenario additionally needs `SPENDSENSE_E2E_CARD_ID`, `SPENDSENSE_E2E_STATEMENT_ID` and `SPENDSENSE_E2E_SOURCE_ID` pointing to an owned eligible historical draft/source. Mobile uses separate IDs with `_MOBILE` suffixes to avoid concurrent projects modifying the same fixture. These records must be prepared only in a disposable test environment; there is no production clock override. Without the required environment, those scenarios remain skipped/unverified.
+
+The [release and recovery runbook](docs/validation/credit-card-frontend.md#release-and-recovery-runbook) defines compatible artifact rollback, preservation of current financial history/receipts, and reconciliation after losing the original tab. The all-off flag is not a rollback mechanism once card data exists. Authenticated local acceptance and disposable backup/restore rehearsal passed. Production deployment and its environment-specific operations remain separate.

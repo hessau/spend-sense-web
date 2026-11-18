@@ -95,7 +95,7 @@ function AllocatePayment({ statement, onDone, operation }: { statement: Statemen
             >
               <option value="">Choose payment</option>
               {page.data.map((p) => <option key={p.transfer_id} value={p.transfer_id}>
-                {p.description || `Payment ${p.transfer_id}`} · {p.unallocated_amount} {statement.currency_code} unallocated</option>)}
+                {`Payment ${p.transfer_id}`} · {p.unallocated_amount} {statement.currency_code} unallocated</option>)}
             </TextField> : <Typography>No eligible unallocated payments on this page.</Typography>}
             <PageControls
               page={page}
@@ -123,7 +123,7 @@ function AllocatePayment({ statement, onDone, operation }: { statement: Statemen
       {review ? <Button
         variant="contained"
         disabled={operation.locked}
-        onClick={() => void operation.submit({ transfer_id: Number(transfer), amount, expected_version: statement.version })}
+        onClick={() => void operation.submit({ transfer_id: Number(transfer), amount })}
       >Confirm allocation</Button> : <Button
         disabled={!operation.ready || operation.locked || !transfer || !validAmount(amount, statement.decimal_places)}
         onClick={() => setReview(true)}

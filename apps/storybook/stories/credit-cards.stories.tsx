@@ -66,7 +66,10 @@ export const EmptyCard: Story = {
         outstanding_debt: "0.00",
         available_credit: "20000.00",
         next_statement: null,
-        other_unpaid_statements: [],
+        unpaid_statement_count: 0,
+        unpaid_statement_total: "0",
+        overdue_statement_count: 0,
+        overdue_statement_total: "0",
         open_statement: null,
         unallocated_payment_amount: "0.00",
         unallocated_payment_count: 0

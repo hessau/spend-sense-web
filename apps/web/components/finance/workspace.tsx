@@ -59,7 +59,7 @@ export function Workspace({ children, cardsEnabled = false }: { children: ReactN
     return <ResourceState error={profile.error} reload={profile.reload} />;
   if (profile.value.state !== "complete")
     return (
-      <Stack spacing={3}>
+      <Stack spacing={3} sx={{ width: "100%", maxWidth: 640, mx: "auto" }}>
         <OnboardingProgress step={0} />
         <ProfileForm profile={profile.value} onComplete={profile.reload} />
       </Stack>

@@ -27,14 +27,17 @@ function Obligations({ account }: { account: AccountResponse }) {
       </Link>
       <ReadResult state={readState(summary)}>
         {(value) => <>
-          {[...(value.next_statement ? [value.next_statement] : []), ...value.other_unpaid_statements].map((s) => <Stack key={s.id} spacing={1}>
+          {[...(value.next_statement ? [value.next_statement] : []), ].map((s) => <Stack key={s.id} spacing={1}>
             <Link href={`/accounts/${account.id}/statements/${s.id}`}>Statement payment: <CardAmount amount={s.remaining_payment} currency={s} />
             </Link>
             <Typography>
               {s.is_overdue ? "Overdue · " : ""}Due {billingDate(s.due_date)} · {s.billing_timezone}
             </Typography>
           </Stack>)}
-          {!value.next_statement && !value.other_unpaid_statements.length ? <Typography>No unpaid closed statements.</Typography> : null}
+          {!value.next_statement ? <Typography>No unpaid closed statements.</Typography> : null}
+          <Typography>{value.unpaid_statement_count} unpaid statements · <CardAmount amount={value.unpaid_statement_total} currency={value} /></Typography>
+          <Typography>{value.overdue_statement_count} overdue statements · <CardAmount amount={value.overdue_statement_total} currency={value} /></Typography>
+          <Link href={`/accounts/${account.id}/statements?status=closed`}>Browse closed statements</Link>
           {value.open_statement ? <Typography>Estimated upcoming payment: <CardAmount amount={value.open_statement.statement_total} currency={value.open_statement} /> · closes {billingDate(value.open_statement.closing_date)} · may change</Typography> : null}
         </>}
       </ReadResult>

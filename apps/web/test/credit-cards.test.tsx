@@ -5,14 +5,15 @@ import { SpendSenseProvider } from "@spendsense/financial-components";
 import type { ReactNode } from "react";
 import { CardOverviewView, InstallmentDetailView, StatementDetailView } from "../components/finance/credit-cards/views";
 import { CardPurchaseForm } from "../components/finance/credit-cards/purchase";
-import { useCardOperation } from "../components/finance/credit-cards/operation";
-import { CardGate } from "../components/finance/credit-cards/screens";
+import { useCardOperation, useLimitChange } from "../components/finance/credit-cards/operation";
+import { CardGate, StatementScreen } from "../components/finance/credit-cards/screens";
 import { summaryFixture, planFixture, scheduleFixture, statementFixture, fixturePage } from "../lib/credit-cards/fixtures";
 import { billingDate } from "../lib/credit-cards/dates";
 import { ApiError } from "../lib/api/client";
 import { cardApi } from "../lib/credit-cards/api";
 import { operationStorageKey } from "../lib/financial-operations";
 import { CardPaymentScreen } from "../components/finance/credit-cards/payment";
+import { CardSetupForm } from "../components/finance/credit-cards/settings";
 import { StatementActions } from "../components/finance/credit-cards/statement-actions";
 
 const mocks = vi.hoisted(() => ({ data: vi.fn(), push: vi.fn(), enabled: true }));
@@ -44,6 +45,7 @@ vi.mock("../components/finance/workspace", () => ({
   useFinance: () => ({
     userId: 7,
     cardsEnabled: mocks.enabled,
+    currencies: [{ id: 1, code: "MXN", name: "Peso", decimal_places: 2 }],
     accounts: [account, { ...account, id: 4, category: "transactional", name: "Cash" }],
     categories: [{ id: 2, name: "Food", type: "expense", status: "active" }]
   })
@@ -81,7 +83,7 @@ describe("card presentation", () => {
       summary={{ status: "ready", value: summaryFixture }}
     />);
     expect(screen.getByText("Overdue")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Other unpaid or overdue statements" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Unpaid and overdue statements" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Estimated upcoming payment" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Period starting.*sep/i })).toHaveAttribute("href", "/accounts/10/statements/200");
   });
@@ -119,6 +121,22 @@ describe("card presentation", () => {
     </CardGate>);
     expect(screen.queryByText("Enabled card")).not.toBeInTheDocument();
     expect(mocks.data).not.toHaveBeenCalled();
+  });
+  it("blocks closing a mixed statement/item snapshot until both versions match", async () => {
+    const draft = { ...statementFixture, status: "draft" as const, remaining_payment: null, payment_status: null,
+      capabilities: { ...statementFixture.capabilities, close: { allowed: true } } };
+    vi.spyOn(cardApi, "statement").mockResolvedValue(draft);
+    const items = vi.spyOn(cardApi, "items").mockResolvedValue({ ...fixturePage([]), statement_id: draft.id, statement_version: 1 });
+    vi.spyOn(cardApi, "payments").mockResolvedValue(fixturePage([]));
+    show(<StatementScreen accountId="10" statementId="201" />);
+    expect(await screen.findByText(/Statement contents must match/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review statement closure" })).not.toBeInTheDocument();
+    items.mockResolvedValue({ ...fixturePage([]), statement_id: draft.id, statement_version: draft.version });
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Review statement closure" }));
+    mocks.data.mockResolvedValue({ id: draft.id });
+    await userEvent.click(screen.getByRole("button", { name: "Close statement" }));
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledWith("statements/201/close", expect.objectContaining({ json: { expected_version: draft.version } })));
   });
   it("formats billing calendar days without a browser timezone shift", () => {
     expect(billingDate("2026-11-20", "en-US")).toBe("Nov 20, 2026");
@@ -191,6 +209,7 @@ function purchase() {
     credit_limit: "20000.00",
     closing_day: 20,
     due_days_after_close: 20,
+    due_rule: { type: "days_after_close", days: 20 },
     billing_timezone: "America/Mexico_City",
     version: 1
   });
@@ -219,6 +238,30 @@ async function fillPurchase() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
 }
 describe("card purchase warnings", () => {
+  it("sends the exact regular-preview contract without unsupported fields", async () => {
+    const preview = purchase();
+    await fillPurchase();
+    expect(preview).toHaveBeenLastCalledWith(10, { currency_id: 1, amount: "1000.00" }, false);
+  });
+  it("sends transaction_date and a settings version for financed previews", async () => {
+    const preview = purchase();
+    await fillPurchase();
+    await userEvent.selectOptions(screen.getByLabelText("Purchase financing"), "installments");
+    await userEvent.type(screen.getByLabelText(/Installment count/), "3");
+    await waitFor(() => expect(preview).toHaveBeenLastCalledWith(10, expect.objectContaining({ currency_id: 1, amount: "1000.00", installment_count: 3, transaction_date: expect.any(String), expected_settings_version: 1 }), true));
+    const payload = preview.mock.calls.at(-1)![1];
+    expect(payload).not.toHaveProperty("purchase_date");
+    expect(payload).not.toHaveProperty("transaction_id");
+    expect(payload).not.toHaveProperty("first_billing_date");
+  });
+  it("blocks unsupported installment counts", async () => {
+    purchase();
+    await fillPurchase();
+    await userEvent.selectOptions(screen.getByLabelText("Purchase financing"), "installments");
+    fireEvent.change(screen.getByLabelText(/Installment count/), { target: { value: "121" } });
+    expect(screen.getByRole("button", { name: "Save purchase" })).toBeDisabled();
+    expect(mocks.data).not.toHaveBeenCalled();
+  });
   it("keeps inputs and disables saving when authoritative preview fails", async () => {
     const preview = purchase();
     preview.mockRejectedValue(new Error("Preview unavailable"));
@@ -320,7 +363,7 @@ describe("statement payment operations", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
     await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(1));
     expect(mocks.data.mock.calls[0]![0]).toBe("statements/201/payments");
-    expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ source_account_id: 4, amount: "1800.00", expected_version: 2 });
+    expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ source_account_id: 4, amount: "1800.00" });
   });
   it("allocates an existing payment without calling a transfer operation", async () => {
     vi.spyOn(cardApi, "eligiblePayments").mockResolvedValue(fixturePage([{
@@ -339,7 +382,7 @@ describe("statement payment operations", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirm allocation" }));
     await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(1));
     expect(mocks.data.mock.calls[0]![0]).toBe("statements/201/payment-allocations");
-    expect(mocks.data.mock.calls[0]![1].json).toEqual({ transfer_id: 301, amount: "500.00", expected_version: 2 });
+    expect(mocks.data.mock.calls[0]![1].json).toEqual({ transfer_id: 301, amount: "500.00" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: "Allocate existing payment" }));
     await userEvent.selectOptions(await screen.findByLabelText("Existing payment"), "301");
@@ -354,4 +397,103 @@ describe("statement payment operations", () => {
     mocks.data.mockResolvedValue(statementFixture);
     await expect(cardApi.statement(999, 201)).rejects.toThrow(/unavailable for this account/);
   });
+});
+
+function LimitHarness({ value = "1000.00" }: { value?: string | null }) {
+  const operation = useLimitChange(10, mocks.push);
+  return <>{operation.notice}<button disabled={!operation.ready || operation.locked} onClick={() => void operation.submit({ credit_limit: value, expected_version: 1 })}>Save test limit</button></>;
+}
+describe("version-aware limit recovery", () => {
+  const key = operationStorageKey(7, "card-settings:10");
+  const retained = () => sessionStorage.setItem(key, JSON.stringify({ key: "original-limit", payload: { credit_limit: "1000.00", expected_version: 1 } }));
+  it("reconciles a committed but lost PATCH by reading instead of replaying", async () => {
+    retained();
+    mocks.data.mockResolvedValue({ credit_limit: "1000", version: 2 });
+    show(<LimitHarness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Check current limit" }));
+    expect(await screen.findByText(/current credit limit matches/)).toBeInTheDocument();
+    expect(mocks.data).toHaveBeenCalledWith("accounts/10/credit-card-settings");
+    expect(mocks.data).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+  it("requires a read and explicit review before resubmitting an unchanged version", async () => {
+    retained();
+    mocks.data.mockResolvedValueOnce({ credit_limit: "2000", version: 1 }).mockResolvedValueOnce({ credit_limit: "1000", version: 2 });
+    show(<LimitHarness />);
+    expect(screen.queryByText("Resubmit reviewed limit change")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Check current limit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Resubmit reviewed limit change" }));
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(mocks.data.mock.calls[1]![1]).toEqual({ method: "PATCH", json: { credit_limit: "1000.00", expected_version: 1 } });
+  });
+  it("never overwrites a concurrent version and keeps recovery after read failures", async () => {
+    retained();
+    mocks.data.mockRejectedValueOnce(new Error("Temporary failure")).mockResolvedValueOnce({ credit_limit: "3000", version: 3 });
+    show(<LimitHarness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Check current limit" }));
+    expect(await screen.findByText("Temporary failure")).toBeInTheDocument();
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Check current limit" }));
+    expect(await screen.findByText(/version 3/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resubmit reviewed limit change" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Keep current settings" }));
+    await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull());
+    expect(mocks.data).toHaveBeenCalledTimes(2);
+  });
+  it("sends no PATCH if recovery storage fails", async () => {
+    show(<LimitHarness />);
+    await waitFor(() => expect(screen.getByText("Save test limit")).toBeEnabled());
+    vi.spyOn(Object.getPrototypeOf(sessionStorage), "setItem").mockImplementation(() => { throw new Error("Blocked"); });
+    await userEvent.click(screen.getByText("Save test limit"));
+    expect(await screen.findByText(/No request was sent/)).toBeInTheDocument();
+    expect(mocks.data).not.toHaveBeenCalled();
+  });
+  it("retains the original after a version conflict on an already uncertain resubmission", async () => {
+    retained();
+    mocks.data.mockResolvedValueOnce({ credit_limit: "2000", version: 1 }).mockRejectedValueOnce(new ApiError(409, { code: "settings_version_conflict", message: "Settings changed" }));
+    show(<LimitHarness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Check current limit" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Resubmit reviewed limit change" }));
+    expect(await screen.findByText("Settings changed")).toBeInTheDocument();
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Check current limit" })).toBeEnabled();
+  });
+  it.each([null, "1000.00"])("accepts clearing or a no-op limit without inventing a new version: %s", async (value) => {
+    mocks.data.mockResolvedValue({ credit_limit: value, version: 1 });
+    show(<LimitHarness value={value} />);
+    await waitFor(() => expect(screen.getByText("Save test limit")).toBeEnabled());
+    await userEvent.click(screen.getByText("Save test limit"));
+    expect(await screen.findByText(/current credit limit matches/)).toBeInTheDocument();
+    expect(mocks.data.mock.calls[0]![1]).toEqual({ method: "PATCH", json: { credit_limit: value, expected_version: 1 } });
+  });
+  it("retains an uncertain PATCH after network failure and does not offer blind replay", async () => {
+    mocks.data.mockRejectedValue(new ApiError(0));
+    show(<LimitHarness />);
+    await waitFor(() => expect(screen.getByText("Save test limit")).toBeEnabled());
+    await userEvent.click(screen.getByText("Save test limit"));
+    expect(await screen.findByText(/limit change needs reconciliation/)).toBeInTheDocument();
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry original operation" })).not.toBeInTheDocument();
+  });
+});
+
+
+it("uses the shared timezone selector when adding another credit card", async () => {
+  const choices = [
+    { id: "America/Mexico_City", name: "Mexico City", country_code: "MX" },
+    { id: "America/New_York", name: "New York", country_code: "US" },
+  ];
+  mocks.data.mockImplementation(async (path: string) => path === "timezones" ? choices : { id: 11 });
+  show(<CardSetupForm type={{ id: 3, name: "Credit card", category: "credit" }} onBack={vi.fn()} />);
+  await userEvent.type(screen.getByRole("textbox", { name: /Card name/ }), "Second card");
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Billing timezone/ }), "America/New_York");
+  await userEvent.click(screen.getByRole("button", { name: "Choose statement closing date" }));
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), "10");
+  await userEvent.click(screen.getByRole("gridcell", { name: /^20 / }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Days after closing" }), { target: { value: "15" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save card" }));
+  await waitFor(() => expect(mocks.data).toHaveBeenCalledWith("accounts", expect.objectContaining({
+    json: expect.objectContaining({ credit_card_settings: expect.objectContaining({ billing_timezone: "America/New_York" }) }),
+  })));
+  expect(mocks.push).toHaveBeenCalledWith("/accounts/11");
 });

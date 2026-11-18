@@ -1,73 +1,81 @@
-# Credit-card frontend integration contract
+# Credit card frontend/backend contract
 
-**Status:** Provisional frontend adapter; not a published backend contract.  
-**Updated:** 2026-11-15
+Updated: 2026-11-16. Implementation and authenticated local acceptance are verified in the [validation record](../validation/credit-card-frontend.md). Production deployment was not performed. The flag defaults off; normal environment files remain unchanged. Enable it deliberately for the intended environment after following the release runbook.
 
-The frontend is implemented against the shapes in [`models.ts`](../../apps/web/lib/credit-cards/models.ts) and the routes in [`api.ts`](../../apps/web/lib/credit-cards/api.ts). Keep `CREDIT_CARD_EXPERIENCE_ENABLED=false` until those are reconciled with the backend's published OpenAPI and authenticated integration passes. The legacy OpenAPI snapshot is intentionally unchanged; it does not claim these operations exist.
+## Sources and boundaries
 
-The user approved the recommended initial scope: full statements, monthly interest-free installments, one active currency per card, zero-balance onboarding, explicit closure, manual partial allocations, same-currency payments and blocked unsupported corrections. Backend implementation is being done separately. Calendar details, schedule/count limits, capability fields, errors and receipt retention must still be verified against that implementation.
+Backend HTTP DTOs and generated OpenAPI define the wire contract. [`wire.ts`](../../apps/web/lib/credit-cards/wire.ts) describes those responses; [`normalize.ts`](../../apps/web/lib/credit-cards/normalize.ts) maps them into frontend display models. [`api.ts`](../../apps/web/lib/credit-cards/api.ts) owns the actual requests. The [OpenAPI snapshot](../../apps/web/lib/api/openapi.json) is exported from the Rust documentation type without starting the API or running migrations.
 
-## Routes and response shapes
+Reference IDs are discovered, never hardcoded. Money stays in decimal strings. Currency precision comes from matching currency ID/code in reference data, with owned account-position metadata as the fallback for retired historical currencies. Missing metadata or money is an error, not zero or a guessed precision. Billing dates are calendar dates in the card's timezone; ledger dates are offset-bearing instants.
 
-All paths below are relative to `/v1`. Reads use `data` envelopes unless marked as paginated. Lists use `{ data: T[], pagination: { limit, offset, has_more } }`. All monetary values are exact decimal strings; `decimal_places` and `currency_code` accompany monetary read models. Billing dates are `YYYY-MM-DD`; ledger instants include offsets/UTC. Resource IDs remain numeric, following the existing API.
+All product reads/writes pass through the same-origin authenticated proxy. Tokens stay server-side. The server-only feature flag gates both product screens and card-specific proxy routes. Fixtures are confined to tests and Storybook.
 
-| Path | Frontend expectation |
+## Implemented routes
+
+Paths are relative to `/v1`. Ordinary results use `{ data }`; paginated results add `{ pagination: { limit, offset, has_more } }`.
+
+| Route | Actual input/output and frontend behavior |
 | --- | --- |
-| `GET accounts/{id}/credit-card-summary` | `CardSummary`, including earliest unpaid closed bill, other unpaid bills, nullable open estimate, unallocated money, authoritative credit/debt and action capabilities |
-| `GET accounts/{id}/credit-card-settings` | `CardSettings` with version and billing timezone |
-| `POST accounts` | Existing account create plus `credit_card_settings`; atomic zero-balance card configuration; idempotency/replay support required |
-| `PATCH accounts/{id}/credit-card-settings` | Limit-only `{ credit_limit: string | null, expected_version }`, returning updated settings |
-| `PATCH accounts/{id}` | Card metadata only `{ name, alias }`; never changes configured card type; recovery-safe replay support required |
-| `POST accounts/{id}/credit-impact-preview` | Regular expense preview, returning `PurchasePreview` with empty schedule |
-| `POST accounts/{id}/installment-preview` | Financed expense preview, returning the same credit impact plus authoritative full schedule |
-| `POST transactions` / permitted `PATCH transactions/{id}` | Full expense plus optional installment plan; `CardTransaction` result with committed impact/warnings; replay-safe mutation contract required |
-| `GET accounts/{id}/installment-plans` | Paginated `InstallmentPlan`; `status=active|fully_billed` when filtered |
-| `GET installment-plans/{id}` | `InstallmentPlan` including owning account, purchase and server progress totals |
-| `GET installment-plans/{id}/installments` | Paginated `SchedulePortion` with server sequence, dates, amounts and statement references |
-| `GET accounts/{id}/statements` | Paginated `Statement`; frontend filters `status=draft|closed`, `period_from`, `period_to`, `limit`, `offset` |
-| `GET statements/{id}` | `Statement`, including owning account, versions, status, payment totals and capabilities |
-| `GET statements/{id}/items` | Paginated `StatementItem`, containing original purchase and optional plan references |
-| `GET statements/{id}/payments` | Paginated `PaymentAllocation`, including a transaction ID to resolve the whole transfer through the existing transaction-detail route |
-| `POST statements/{id}/close` | `{ expected_version }`; atomic closure, no browser-derived eligibility |
-| `POST statements/{id}/payment-preview` | Authoritative source/card balance effects and intended allocation; `PaymentPreview` with statement version |
-| `POST statements/{id}/payments` | Atomic transfer and allocation; `{ source_account_id, amount, transfer_date, description, expected_version }` |
-| `GET accounts/{id}/unallocated-card-payments` | Paginated `EligiblePayment` with remaining allocatable destination amounts |
-| `POST statements/{id}/payment-allocations` | `{ transfer_id, amount, expected_version }`; allocation only, with no ledger write |
+| `POST accounts` | One zero-opening currency, `credit_card_settings`, durable `Idempotency-Key`; existing atomic backend setup. |
+| `GET accounts/{id}/credit-card-summary` | Maps `signed_balance`, `total_debt`, `card_credit`, `next_payment`, `unallocated_payment_total` to display names. Unpaid/overdue counts and totals remain authoritative and complete. |
+| `GET/PATCH accounts/{id}/credit-card-settings` | PATCH uses `{ credit_limit: string|null, expected_version }`. Calendar edits remain unsupported. PATCH has version protection, not a durable replay receipt. |
+| `POST accounts/{id}/credit-impact-preview` | `{ currency_id, amount, transaction_id? }`; no purchase date or settings version. |
+| `POST accounts/{id}/installment-preview` | `{ currency_id, amount, transaction_date, installment_count, first_billing_date?, expected_settings_version }`. `installments` is normalized into the view's schedule. |
+| `POST transactions` | Full-price expense with optional `installment_plan`; stable operation key. Response plan identity is `installment_plan.id`, not a top-level wire `installment_plan_id`. |
+| `GET accounts/{id}/installment-plans` | Paginated status/count/purchase data. List tiles do not invent detail-only progress or purchase dates. |
+| `GET installment-plans/{id}` | Complete embedded schedule of at most 120 portions. No standalone `/installments` request. Detail pagination slices this complete schedule locally. |
+| `GET accounts/{id}/statements` | Supported `status=draft|closed`, `limit`, `offset`. Unsupported frontend calendar filters were removed. |
+| `GET statements/{id}` | Draft `remaining_payment` and `payment_status` remain null; closed bills retain settlement values. |
+| `GET statements/{id}/items` | Keeps `statement_id` and `statement_version`. Draft IDs may be null; display identity uses original purchase/plan/portion references. |
+| `POST statements/{id}/close` | `{ expected_version }`; mixed item/detail snapshots disable actions until refreshed. Existing lifecycle/version idempotency applies. |
+| `POST statements/{id}/payment-preview` | New read-only route: `{ source_account_id, amount, transfer_date }`; no operation key or statement-version input. Returns exact source/card balances after, intended allocation, bill remainder after, currency metadata, statement version and calculation time. |
+| `POST statements/{id}/payments` | `{ source_account_id, amount, transfer_date, description?, notes? }`; durable key. No `expected_version`. Creates transfer plus allocation atomically. |
+| `GET statements/{id}/payments` | Allocations contain `transfer_id`, `amount`, `created_at`. Visible-page transfer lookups resolve transaction links/date; one failed lookup does not hide allocated amounts. |
+| `GET accounts/{id}/unallocated-card-payments` | Uses actual `transfer_id`, `transfer_date`, `unallocated_amount`; no fabricated description or transaction ID. |
+| `POST statements/{id}/payment-allocations` | `{ transfer_id, amount }` plus durable key; no `expected_version`, and no new ledger movement. |
 
-The separate schedule-page and payment-preview routes are frontend requirements beyond the proposal's original route table. If the backend instead embeds schedules or provides previews elsewhere, adapt this module. Do not enable the flag simply because some endpoints return 200.
+The backend also supports installment forecasts; this integration does not add a new forecast screen.
 
-Purchase preview input currently uses `{ currency_id, amount, purchase_date, expected_settings_version }`, with optional `transaction_id` for edits and `installment_count`/`first_billing_date` for financing. The installment creation input uses `installment_plan: { installment_count, first_billing_date, expected_settings_version }`. Preview field names must be reconciled with final OpenAPI. Previews are read-only POST operations and do not need an idempotency key.
+## Summary, capabilities and schedules
 
-## Required semantics
+Card capabilities use `record_purchase` and `edit_credit_limit`; display models map those to purchase/settings actions. Capability explanations map `blocked_reason` to display `reason`. Missing capabilities disable actions or fail validation, never grant permission.
 
-- Reference data identifies cards with the candidate machine category `credit`; no type ID is hardcoded. Reconcile the category code and configured-card identification with the backend.
-- Summaries never use missing values as zero. No configured limit has null limit/availability/excess and null `is_over_limit`. No next bill is null, distinct from a bill whose remaining amount is zero.
-- `CardSummary.capabilities` explicitly reports `add_purchase` and `edit_settings`. Statement capabilities explicitly report `close`, `record_payment` and `allocate_payment`. Each capability has `{ allowed, reason? }`.
-- Transaction and whole-transfer detail responses provide `{ edit, delete }` capabilities for card-linked records. Missing card mutation capabilities disable the controls. Planned/billed purchase and allocated-payment correction policies stay authoritative on the server.
-- An over-limit preview returns nonblocking `credit_limit_exceeded`. Saving uses the normal payload/key, without an override flag. Save/replay returns committed impact, even when it differs from preview; fresh summary reads report the current balance.
-- Preview and creation use the full purchase amount for credit impact. Schedule rows, statement closure and allocation create no spending. Payment transfers are excluded from expense totals.
-- The summary's unpaid list must not omit additional obligations because only one next bill is shown. If the backend pages those obligations, extend the frontend adapter/view to expose that pagination before enablement.
-- Current dashboard obligations are read independently of activity date filters. This frontend uses per-card summary reads to isolate failures; a backend aggregate endpoint can replace them later without changing time scopes.
-- Billing schedule/status/overdue rules are backend-owned. The frontend displays date-only fields without shifting them to the browser timezone. It does not close statements from a timer or infer payment status from its own clock.
-- Backend authorization must validate ownership and nested relationships for every operation. The frontend also checks returned plan/statement account IDs against the URL before rendering details; this check is not an authorization boundary.
+The overview/dashboard show authoritative unpaid/overdue counts and totals, the earliest unpaid closed bill (including older overdue bills), a separate open estimate, and a link to paginated closed statements. They do not pretend one statement page contains all obligations. Activity-date filters do not filter current obligations. No configured limit stays null.
 
-## Recovery and concurrency
+Plan detail derives billing progress from `billed_statement_id` in the server's complete schedule and sums remaining principal using integer minor units. This is billing progress, not payment progress. The schedule is checked for sequence, count and exact conservation of purchase amount.
 
-Card setup, purchases, settings, closure, payments and allocation send `Idempotency-Key`, including candidate PATCH operations. Confirm every operation's idempotency scope and replay behavior. If the backend uses versions rather than receipts for a settings edit, add a documented read/reconcile workflow before enabling that form.
+Card financial correction controls remain blocked in this release. The backend does not expose the transaction/transfer capability contract needed to enable those controls safely. Name/alias saving is unavailable until metadata recovery and concurrency behavior is specified. No billing-calendar/currency correction flow was added.
 
-Before issuing a write, the frontend persists the exact payload and key in tab-scoped session storage under local user and operation scope. If storage fails, it sends no request. Unknown outcomes lock the original intent; retry sends exactly the same payload/key. Navigating/reloading the same tab retains recovery. Closing the tab loses this storage; backend receipt lookup and retention need an operational recovery policy before production release.
+## Payment preview and commit
 
-Only documented rejection statuses on an initial request clear recovery. A failed retry of an already uncertain operation retains recovery even if that retry returns an authentication/validation error: such an error does not prove the original write failed. Idempotency conflicts also retain the original operation. Successful writes are never repeated merely because subsequent refresh/navigation fails.
+Preview uses one PostgreSQL repeatable-read, read-only transaction. It verifies ownership, active self-person/account/currency positions, different source/card accounts, a non-card source, amount precision, a closed bill, and amount no greater than the remaining bill. Negative source balances retain the existing transfer policy. It calculates exact decimal source-minus, card-plus and bill-minus amounts.
 
-409 version/allocation/lifecycle conflicts refresh relevant card reads for another review. Statement reloading retains mounted payment draft values. Changes to preview inputs/settings invalidate warning acknowledgement; pending previews supersede stale responses. Backend writes must still serialize allocation/closure races and prevent over-allocation.
+Preview creates no transfer, movement, allocation, receipt or statement update. It reserves nothing and holds no write locks for browser review. The real payment revalidates under existing locks. An intervening payment may invalidate review; committed/current balances may differ from preview. Refresh after successful writes/replays and review conflicts again.
 
-## Enablement checklist
+## Recovery
 
-1. Obtain published backend OpenAPI, errors, reference codes, bounds, capabilities and shared fixtures; reconcile every row above and update the local schema snapshot/types.
-2. Verify creation/PATCH/close/allocation replay support and receipt expiration/reconciliation, not merely duplicate-click protection.
-3. Verify authoritative settings-limit projection expectations and allowed metadata/lifecycle edits. The current settings form supports limit-only changes and labels its exact current-balance projection as an estimate.
-4. Run authenticated journeys against the real test backend: setup, regular/financed purchases, closure, partial/final payment, excess incoming transfer, existing-payment allocation, ownership failures, conflicts and lost responses.
-5. Reconcile expenses, both account balances, credit availability, closed bills and future commitments through independent API reads. Verify concurrent writes and server schedule rounding/billing boundaries.
-6. Complete keyboard/screen-reader and deployed acceptance. Only then set the server flag true for the agreed audience. Keep existing card history, obligations and recovery/payment access available during any later rollback; the initial all-off flag is not a post-launch debt-access rollback strategy.
+Setup, purchases, combined payments and allocations retain their exact payload/key in user-scoped tab storage before the request. A failed storage write sends no network mutation. Unknown outcomes retry the original operation; changed intent is not substituted. Authentication/rejection after an uncertain first attempt does not prove it failed. Closing retains the existing explicit reviewed-version/lifecycle retry semantics.
 
-Storybook stories under **Credit cards / Experience** are explicitly mocked read-only previews. Product screens never import fixture data. Backend deployment and real financial integration have not been validated by the frontend unit tests.
+Limit PATCH uses a separate reconciliation hook. After an uncertain result, read current settings. Matching desired limit resolves as confirmed current state, without claiming an original replay receipt. An unchanged reviewed version permits explicit reviewed resubmission; a changed version/value requires user review and cannot be overwritten with the original version. No-op and null clearing are supported. Storage failures retain recovery and block untracked writes.
+
+Tab closure loses local recovery; backend receipt retention/operational recovery and a post-launch debt-access rollback policy still require deployment acceptance. The current all-off flag is an initial release gate, not an approved rollback strategy for already recorded debt.
+
+## Regeneration and verification
+
+From `SpendSenseApi`, export OpenAPI without a database:
+
+```sh
+SPENDSENSE_OPENAPI_OUTPUT="$PWD/../SpendSense/apps/web/lib/api/openapi.json" cargo test -p spendsense-http docs::export_tests::export_openapi_without_database --locked
+```
+
+Backend `frontend_contract_fixtures_match_serialized_responses` checks the backend examples against routed serialized DTOs. Copy `SpendSenseApi/docs/fixtures/credit-card-contracts.json` to `SpendSense/apps/web/test/fixtures/credit-card-contracts.json` after an intentional contract change and verify the copies match. Frontend contract tests consume that committed copy, so standalone frontend CI does not depend on a sibling checkout. A fixture copy is not authenticated integration evidence.
+
+See [validation](../validation/credit-card-frontend.md) for observed checks and remaining release gates.
+
+## Recurring payment due rules — 2026-11-17
+
+New setup requests send `credit_card_settings.due_rule` as either `{"type":"days_after_close","days":15}` or `{"type":"day_of_month","day":5,"month_offset":1}`. Existing closing_day/timezone/limit fields remain. Legacy offset-only create requests are accepted, but both/neither representations are rejected. Response due_rule is always present; legacy due_days_after_close is null for fixed mode. The frontend adapter validates the union and supports an old offset-only response during compatibility reads.
+
+Offset mode uses 1–90 calendar days. Fixed mode uses day 1–31 and explicit closing/following month (0/1), clamping short months and recovering the configured day afterward. Same-month configurations must remain strictly after close in February too: closing_day<=27 and due day>closing_day. No weekend/business-day adjustment is implied. Setup fields retain independent drafts, preview three cycles and submit the rule rather than a computed date gap. Existing card calendar changes remain unavailable; limit-only PATCH is preserved.
+
+Deploy the compatible backend/schema and frontend together. A private backup preceded local activation on 2026-11-17; startup applied migration 20261117000000 and readiness returned 200. Once fixed-mode rows exist, an old backend/frontend is not a safe rollback target. Preserve original create receipts; offset normalization uses the old tuple, and fixed settings use an additional compatible snapshot format. Production activation is outside this local task.

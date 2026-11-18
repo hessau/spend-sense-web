@@ -26,6 +26,7 @@ import { money, validAmount } from "../../lib/finance";
 import { TransactionCards } from "./transactions";
 import { useFinance } from "./workspace";
 import { isCard } from "../../lib/credit-cards/api";
+import { OnboardingAccountForm } from "./onboarding-account";
 import { CardSetupForm } from "./credit-cards/settings";
 import { CardOverviewScreen, CardAccountTile } from "./credit-cards/screens";
 import {
@@ -628,7 +629,7 @@ export function AccountDetail({
 export function OnboardingScreen() {
   const { accounts } = useFinance();
   return accounts.length ? (
-    <Stack spacing={3}>
+    <Stack spacing={3} sx={{ width: "100%", maxWidth: 720, mx: "auto" }}>
       <OnboardingProgress step={2} />
       <PageHeader
         title="You’re ready to start"
@@ -639,12 +640,12 @@ export function OnboardingScreen() {
       </Button>
     </Stack>
   ) : (
-    <Stack spacing={3}>
+    <Stack spacing={3} sx={{ width: "100%", maxWidth: 720, mx: "auto" }}>
       <OnboardingProgress step={1} />
       <Button component={Link} href="/settings">
         Review completed profile
       </Button>
-      <AccountForm onboarding />
+      <OnboardingAccountForm />
     </Stack>
   );
 }

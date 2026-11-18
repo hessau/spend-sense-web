@@ -35,6 +35,28 @@ describe("server authentication boundary", () => {
     expect(fetcher.mock.calls[0]![1].headers.get("Idempotency-Key")).toBe("original-payment");
     expect(fetcher.mock.calls[0]![0].toString()).toBe("http://backend.test/v1/statements/201/payments");
   });
+  it("forwards a keyless enabled payment preview with authentication", async () => {
+    vi.stubEnv("CREDIT_CARD_EXPERIENCE_ENABLED", "true");
+    auth.getSession.mockResolvedValue({ user: { sub: "test-user" } });
+    auth.getAccessToken.mockResolvedValue({ token: "server-only-token" });
+    const upstream = vi.fn().mockResolvedValue(Response.json({ data: { allocation_amount: "10" } }));
+    vi.stubGlobal("fetch", upstream);
+    const payload = { source_account_id: 4, amount: "10", transfer_date: "2026-11-16T12:00:00Z" };
+    const response = await POST(new Request("http://localhost/api/backend/statements/82/payment-preview", {
+      method: "POST", headers: { Origin: "http://localhost" }, body: JSON.stringify(payload),
+    }), context("statements/82/payment-preview"));
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]![0].toString()).toBe("http://backend.test/v1/statements/82/payment-preview");
+    expect(upstream.mock.calls[0]![1].headers.get("Authorization")).toBe("Bearer server-only-token");
+    expect(upstream.mock.calls[0]![1].headers.has("Idempotency-Key")).toBe(false);
+    expect(JSON.parse(upstream.mock.calls[0]![1].body)).toEqual(payload);
+  });
+  it("rejects the removed standalone installment-schedule route", async () => {
+    vi.stubEnv("CREDIT_CARD_EXPERIENCE_ENABLED", "true");
+    const response = await GET(new Request("http://localhost/api/backend/installment-plans/51/installments"), context("installment-plans/51/installments"));
+    expect(response.status).toBe(404);
+    expect(auth.getAccessToken).not.toHaveBeenCalled();
+  });
   it("rejects requests without a user session", async () => {
     auth.getSession.mockResolvedValue(null);
     const result = await GET(
@@ -110,4 +132,37 @@ describe("server authentication boundary", () => {
     expect(result.status).toBe(401);
     expect((await result.json()).error.code).toBe("session_expired");
   });
+  it("returns an authentication response when reading the session fails", async () => {
+    auth.getSession.mockRejectedValueOnce(new Error("Invalid session"));
+    const response = await GET(new Request("http://localhost/api/backend/me/profile"), context("me/profile"));
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("session_expired");
+    expect(auth.getAccessToken).not.toHaveBeenCalled();
+  });
+  it.each([401, 403, 500, 503])("preserves backend status %s and its request reference", async (status) => {
+    auth.getSession.mockResolvedValue({});
+    auth.getAccessToken.mockResolvedValue({ token: "server-only-token" });
+    const payload = { error: { code: status === 401 ? "unauthorized" : status === 403 ? "profile_required" : "internal_error", request_id: "request-profile" } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(payload, { status })));
+    const response = await GET(new Request("http://localhost/api/backend/me/profile"), context("me/profile"));
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual(payload);
+  });
+});
+
+it("authenticates and forwards the available timezone catalog", async () => {
+  auth.getSession.mockResolvedValue({ user: { sub: "user" } });
+  auth.getAccessToken.mockResolvedValue({ token: "server-only-token" });
+  const payload = { data: [{ id: "America/Mexico_City", name: "Mexico City", country_code: "MX" }] };
+  const upstream = vi.fn().mockResolvedValue(Response.json(payload));
+  vi.stubGlobal("fetch", upstream);
+  const response = await GET(new Request("http://localhost/api/backend/timezones"), context("timezones"));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(payload);
+  expect(upstream.mock.calls[0]![0].toString()).toBe("http://backend.test/v1/timezones");
+  expect(upstream.mock.calls[0]![1].headers.get("Authorization")).toBe("Bearer server-only-token");
+  auth.getSession.mockResolvedValue(null);
+  upstream.mockClear();
+  expect((await GET(new Request("http://localhost/api/backend/timezones"), context("timezones"))).status).toBe(401);
+  expect(upstream).not.toHaveBeenCalled();
 });

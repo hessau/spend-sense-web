@@ -87,7 +87,7 @@ export function TransactionCards({
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
                   <Chip size="small" label={t.type.replaceAll("_", " ")} />
-                  {(t as CardTransaction).installment_plan_id ? <Link href={`/accounts/${t.account_id}/installments/${(t as CardTransaction).installment_plan_id}`}><Chip size="small" label="Installments · view plan" /></Link> : null}
+                  {((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id) ? <Link href={`/accounts/${t.account_id}/installments/${((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id)}`}><Chip size="small" label="Installments · view plan" /></Link> : null}
                   {t.category_id ? (
                     <Chip
                       size="small"
@@ -626,7 +626,7 @@ export function TransactionDetail({ id }: { id: string }) {
         }
       />
       {touchesCard && (!canEdit || !canDelete) ? <Alert severity="info">{capabilities?.edit.reason || capabilities?.delete.reason || "Card purchase and allocated-payment changes follow server lifecycle rules. Unsupported corrections are unavailable."}</Alert> : null}
-      {(t as CardTransaction).installment_plan_id ? <Button component={Link} href={`/accounts/${t.account_id}/installments/${(t as CardTransaction).installment_plan_id}`}>View installment plan</Button> : null}
+      {((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id) ? <Button component={Link} href={`/accounts/${t.account_id}/installments/${((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id)}`}>View installment plan</Button> : null}
       {transfer ? (
         <Panel>
           <Stack spacing={2}>

@@ -37,19 +37,10 @@ export const summaryFixture: CardSummary = {
   over_limit_amount: "0.00",
   is_over_limit: false,
   next_statement: statementFixture,
-  other_unpaid_statements: [{
-    ...statementFixture,
-    id: 200,
-    period_start: "2026-09-21",
-    period_end_exclusive: "2026-10-21",
-    closing_date: "2026-10-20",
-    due_date: "2026-11-09",
-    statement_total: "500.00",
-    allocated_payments: "0.00",
-    remaining_payment: "500.00",
-    payment_status: "unpaid",
-    is_overdue: true
-  }],
+  unpaid_statement_count: 2,
+  unpaid_statement_total: "2300.00",
+  overdue_statement_count: 1,
+  overdue_statement_total: "500.00",
   open_statement: {
     ...statementFixture,
     id: 202,
@@ -61,17 +52,17 @@ export const summaryFixture: CardSummary = {
     due_date: "2027-01-09",
     statement_total: "1300.00",
     allocated_payments: "0.00",
-    remaining_payment: "1300.00",
+    remaining_payment: null,
     capabilities: { close: denied, record_payment: denied, allocate_payment: denied }
   },
   unallocated_payment_amount: "250.00",
   unallocated_payment_count: 1,
   capabilities: { add_purchase: allowed, edit_settings: allowed },
 };
-// Earliest unpaid closed statement is the older bill, including when overdue.
-const newer = summaryFixture.next_statement!;
-summaryFixture.next_statement = summaryFixture.other_unpaid_statements[0]!;
-summaryFixture.other_unpaid_statements = [newer];
+// Earliest unpaid bill includes historical overdue obligations.
+summaryFixture.next_statement = { ...statementFixture, id: 200, period_start: "2026-09-21",
+  period_end_exclusive: "2026-10-21", closing_date: "2026-10-20", due_date: "2026-11-09",
+  statement_total: "500.00", allocated_payments: "0.00", remaining_payment: "500.00", payment_status: "unpaid", is_overdue: true };
 export const statementItemsFixture: StatementItem[] = [
   {
     id: 1,
@@ -150,5 +141,6 @@ export const allocationsFixture: PaymentAllocation[] = [{
   transfer_id: 301,
   transaction_id: 401,
   amount: "2000.00",
+  created_at: "2026-11-25T12:00:00-06:00",
   transfer_date: "2026-11-25T12:00:00-06:00"
 }];

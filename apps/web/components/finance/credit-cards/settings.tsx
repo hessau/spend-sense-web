@@ -3,25 +3,26 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
+import { BillingTimezoneField } from "../billing-timezone-field";
+import type { TimezoneOption } from "../../../lib/api/models";
 import type { AccountResponse, AccountType } from "../../../lib/api/models";
 import { cardApi } from "../../../lib/credit-cards/api";
+import { BillingDateFields } from "./billing-date-fields";
+import { billingRuleLabel, dueRuleFromDraft, emptyBillingRule } from "../../../lib/credit-cards/dates";
 import { validAmount } from "../../../lib/finance";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
 import { ErrorNotice, ResourceState, useResource } from "../shared";
-import { useCardOperation } from "./operation";
+import { useCardOperation, useLimitChange } from "./operation";
 
-function validTimezone(value: string) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value }).format();
-    return !!value;
-  } catch {
-    return false;
-  }
-}
 export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () => void }) {
   const { currencies } = useFinance();
   const router = useRouter();
+  const [closingDate, setClosingDate] = useState("");
+  const [timezone, setTimezone] = useState("");
+  const [timezoneOptions, setTimezoneOptions] = useState<TimezoneOption[]>();
+  const [timezoneDefaultAttempted, setTimezoneDefaultAttempted] = useState(false);
+  const [dueDraft, setDueDraft] = useState({ ...emptyBillingRule });
   const [currencyId, setCurrencyId] = useState(currencies[0]?.id || 0);
   const [error, setError] = useState<unknown>();
   const currency = currencies.find((c) => c.id === currencyId);
@@ -42,9 +43,10 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
       if (operation.locked) return;
       const fields = new FormData(event.currentTarget);
       const limit = String(fields.get("limit") || "").trim();
-      const timezone = String(fields.get("timezone") || "").trim();
-      if (!currency || (limit && !validAmount(limit, currency.decimal_places)) || !validTimezone(timezone)) {
-        setError(new Error("Choose a currency, a valid billing timezone and a positive limit with the currency’s precision, or leave the limit empty."));
+      const rule = dueRuleFromDraft(closingDate, dueDraft);
+      const schedule = rule ? { closing_day: Number(closingDate.slice(-2)), due_rule: rule } : undefined;
+      if (!schedule || !currency || (limit && !validAmount(limit, currency.decimal_places)) || !timezoneOptions?.some((option) => option.id === timezone)) {
+        setError(new Error("Choose a closing date and a valid payment due rule, a currency, a valid billing timezone and a positive limit with the currency’s precision, or leave the limit empty."));
         return;
       }
       setError(undefined);
@@ -55,8 +57,7 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
         currencies: [{ currency_id: currencyId, is_primary: true, opening_balance: "0" }],
         credit_card_settings: {
           credit_limit: limit || null,
-          closing_day: Number(fields.get("closing_day")),
-          due_days_after_close: Number(fields.get("due_days")),
+          ...schedule,
           billing_timezone: timezone
         },
       });
@@ -92,28 +93,9 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
         helperText="Informational. Purchases can still be recorded after an over-limit warning."
         slotProps={{ htmlInput: { inputMode: "decimal" } }}
       />
-      <TextField
-        label="Closing day"
-        name="closing_day"
-        type="number"
-        required
-        slotProps={{ htmlInput: { min: 1, max: 31, step: 1 } }}
-        helperText="Days beyond the end of a short month use its final day."
-      />
-      <TextField
-        label="Days from closing to payment due"
-        name="due_days"
-        type="number"
-        required
-        slotProps={{ htmlInput: { min: 1, step: 1 } }}
-      />
-      <TextField
-        label="Billing timezone"
-        name="timezone"
-        required
-        placeholder="America/Mexico_City"
-        helperText="Use the card’s billing timezone, for example America/Mexico_City."
-      />
+      <BillingDateFields closingDate={closingDate} draft={dueDraft} onClosingDate={setClosingDate} onDraft={setDueDraft} />
+      <BillingTimezoneField value={timezone} onChange={setTimezone} onOptions={setTimezoneOptions}
+        defaultAttempted={timezoneDefaultAttempted} onDefaultAttempted={setTimezoneDefaultAttempted} />
     </Stack>
     <ErrorNotice error={error} />
     {operation.notice}
@@ -130,8 +112,8 @@ export function CardSettingsForm({ account }: { account: AccountResponse }) {
   const allowed = summary.value?.capabilities.edit_settings.allowed === true && !summary.error && !settings.error;
   return <Stack spacing={3}>
     <ErrorNotice error={settings.error || summary.error} />
-    <CardSettingsEditor account={account} settings={settings.value} allowed={allowed} />
-    <CardMetadataForm account={account} allowed={allowed} />
+    <CardSettingsEditor key={settings.value.version} account={account} settings={settings.value} allowed={allowed} />
+    <Alert severity="info">Card name and alias editing are unavailable until recovery for metadata changes is supported.</Alert>
   </Stack>;
 }
 function CardSettingsEditor({ account, settings, allowed }: { account: AccountResponse; settings: import("../../../lib/credit-cards/models").CardSettings; allowed: boolean }) {
@@ -139,14 +121,9 @@ function CardSettingsEditor({ account, settings, allowed }: { account: AccountRe
   const [limit, setLimit] = useState(settings.credit_limit || "");
   const [error, setError] = useState<unknown>();
   const currency = account.currencies.find((c) => c.status === "active") || account.currencies[0];
-  const operation = useCardOperation<Record<string, unknown>, unknown>({
-    scope: `card-settings:${account.id}`,
-    path: `accounts/${account.id}/credit-card-settings`,
-    method: "PATCH",
-    onSuccess: () => {
-      refreshFinancialResources(cardMutationResources.settings);
-      router.push(`/accounts/${account.id}`);
-    }
+  const operation = useLimitChange(account.id, () => {
+    refreshFinancialResources(cardMutationResources.settings);
+    router.push(`/accounts/${account.id}`);
   });
   // Limit-only edits use exact integer minor units solely to display the new
   // configured limit against the authoritative current ledger balance.
@@ -176,7 +153,7 @@ function CardSettingsEditor({ account, settings, allowed }: { account: AccountRe
     />
     {preview ? <Alert severity="info">
       {preview} Currency: {currency?.code}.</Alert> : null}
-    <Typography>Closes on day {settings.closing_day} · Due {settings.due_days_after_close} calendar days after closing · {settings.billing_timezone}
+    <Typography>Closes on day {settings.closing_day} · Due {billingRuleLabel(settings.due_rule)} · {settings.billing_timezone}
     </Typography>
     <Typography color="text.secondary">Billing-calendar changes and account currency changes require a supported rescheduling policy. Lowering the limit below debt is allowed and does not change debt.</Typography>
     <ErrorNotice error={error} />
@@ -187,38 +164,6 @@ function CardSettingsEditor({ account, settings, allowed }: { account: AccountRe
       disabled={!allowed || !operation.ready || operation.locked}
     >Save card settings</Button>
     <Button href={`/accounts/${account.id}`}>Back to card</Button>
-  </Stack>;
-}
-function CardMetadataForm({ account, allowed }: { account: AccountResponse; allowed: boolean }) {
-  const operation = useCardOperation<Record<string, unknown>, AccountResponse>({
-    scope: `card-metadata:${account.id}`,
-    path: `accounts/${account.id}`,
-    method: "PATCH",
-    onSuccess: () => refreshFinancialResources(cardMutationResources.settings)
-  });
-  return <Stack
-    component="form"
-    spacing={2}
-    sx={{ maxWidth: 720 }}
-    onSubmit={(event) => {
-      event.preventDefault();
-      if (!allowed) return;
-      const values = new FormData(event.currentTarget);
-      void operation.submit({ name: String(values.get("name")).trim(), alias: String(values.get("alias") || "").trim() || null });
-    }}
-  >
-    <Typography component="h2" variant="h6">Card details</Typography>
-    <Stack
-      component="fieldset"
-      spacing={2}
-      disabled={!allowed || !operation.ready || operation.locked}
-      sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}
-    >
-      <TextField label="Card name" name="name" defaultValue={account.name} required />
-      <TextField label="Alias (optional)" name="alias" defaultValue={account.alias || ""} />
-    </Stack>
-    {operation.notice}
-    <Button type="submit" disabled={!allowed || !operation.ready || operation.locked}>Save card details</Button>
   </Stack>;
 }
 function projectedLimit(limit: string, balance: string, decimals: number) {

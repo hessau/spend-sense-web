@@ -1,4 +1,5 @@
 import { ApiError } from "./client";
+import { isAuthenticationFailure, signOutForAuthenticationFailure } from "../auth/browser";
 export async function request<T>(
   path: string,
   options: RequestInit & { json?: unknown } = {},
@@ -25,6 +26,7 @@ export async function request<T>(
   try {
     payload = response.status === 204 ? null : await response.json();
   } catch {
+    if (response.status === 401) signOutForAuthenticationFailure();
     throw new ApiError(response.ok ? 0 : response.status, {
       code: "invalid_response",
       message:
@@ -33,6 +35,8 @@ export async function request<T>(
   }
   if (!response.ok) {
     const error = payload?.error || {};
+    if (isAuthenticationFailure(response.status, error.code))
+      signOutForAuthenticationFailure();
     const fieldErrors: Record<string, string[]> = {};
     for (const field of error.fields || [])
       (fieldErrors[field.field] ??= []).push(field.message);

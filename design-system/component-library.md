@@ -254,3 +254,24 @@ See `voice-and-accessibility.md` for the shared content, keyboard, screen-reader
 - [Material UI theming](https://mui.com/material-ui/customization/theming/)
 - [Material UI component theming](https://mui.com/material-ui/customization/theme-components/)
 - [React Native Paper theming](https://callstack.github.io/react-native-paper/docs/guides/theming-with-react-navigation)
+
+## DatePicker
+
+Import `DatePicker` and `DatePickerProps` from `@spendsense/financial-components`. The controlled component uses SpendSense theme colors and typography, a calendar popover and the provider's locale. Storybook examples live under **Foundation / DatePicker**: full date, month/day, empty, bounded, error, disabled, dark and compact layouts.
+
+```tsx
+<DatePicker
+  label="Statement closing date"
+  mode="month-day"
+  value={closingDate}
+  onChange={setClosingDate}
+  required
+  helperText="Repeats on this day each month."
+/>
+```
+
+`value` and `onChange` use `YYYY-MM-DD` calendar dates (or an empty string). `mode="month-day"` hides the year from both the field and calendar; it retains the reference year internally for valid month lengths and date boundaries. The default `mode="date"` includes a year control. `min`/`max` use the same ISO format. Supplying `name` adds the ISO value to form data instead of submitting the localized display label. Callers own required/business validation through `error` and `helperText`.
+
+The calendar supports arrow keys for days/weeks, Home/End for the current week, Page Up/Down for months, Enter for selection and Escape/Cancel without committing. Initial focus moves to the selected or first allowed day; closing restores focus. Optional fields offer Clear. Disabled dates/months cannot be chosen. Date arithmetic uses UTC calendar days to avoid timezone shifts; business billing rules remain in the product layer.
+
+Both onboarding and standalone credit-card setup use month/day mode. Their stored `closing_day` and due-rule API/database contracts are unchanged.

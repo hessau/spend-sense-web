@@ -136,8 +136,10 @@ export function CardOverviewView({ name, status, summary, recentActivity, accoun
         <Section title="Next statement payment">
           {s.next_statement ? <StatementLink statement={s.next_statement} /> : <Typography>No unpaid closed statement.</Typography>}
         </Section>
-        <Section title="Other unpaid or overdue statements">
-          {s.other_unpaid_statements.length ? s.other_unpaid_statements.map((bill) => <StatementLink key={bill.id} statement={bill} />) : <Typography>No other unpaid statements.</Typography>}
+        <Section title="Unpaid and overdue statements">
+          <Typography>{s.unpaid_statement_count} unpaid statements · <CardAmount amount={s.unpaid_statement_total} currency={s} /></Typography>
+          <Typography>{s.overdue_statement_count} overdue statements · <CardAmount amount={s.overdue_statement_total} currency={s} /></Typography>
+          <Link href={`/accounts/${s.account_id}/statements?status=closed`}>Browse closed statements</Link>
         </Section>
         <Section title="Estimated upcoming payment">
           {s.open_statement ? <>
@@ -235,7 +237,7 @@ export function StatementDetailView({ statement, items, payments, onItemsPage, o
     <Section title="Purchases and installments">
       <ReadResult state={items}>
         {(page) => <>
-          {page.data.length ? page.data.map((item) => <Stack key={item.id} spacing={1} sx={{ py: 1 }}>
+          {page.data.length ? page.data.map((item) => <Stack key={item.id ?? `${item.purchase_transaction_id}:${item.installment_plan_id}:${item.installment_number}`} spacing={1} sx={{ py: 1 }}>
             <Link href={`/transactions/${item.purchase_transaction_id}?returnTo=${back}`}>
               {item.description}
             </Link>
@@ -253,10 +255,9 @@ export function StatementDetailView({ statement, items, payments, onItemsPage, o
       <ReadResult state={payments}>
         {(page) => <>
           {page.data.length ? page.data.map((p) => <Stack key={p.id} spacing={1}>
-            <Link href={`/transactions/${p.transaction_id}?returnTo=${back}`}>Payment {p.transfer_id}
-            </Link>
+            {p.transaction_id !== null ? <Link href={`/transactions/${p.transaction_id}?returnTo=${back}`}>Payment {p.transfer_id}</Link> : <Typography>Payment {p.transfer_id} · Transfer details unavailable</Typography>}
             <Typography>
-              <CardAmount amount={p.amount} currency={s} /> allocated · {new Date(p.transfer_date).toLocaleString()}
+              <CardAmount amount={p.amount} currency={s} /> allocated · {p.transfer_date ? new Date(p.transfer_date).toLocaleString() : `Allocation recorded ${new Date(p.created_at).toLocaleString()}`}
             </Typography>
           </Stack>) : <Typography>No payments allocated.</Typography>}
           <PageControls page={page} onPage={onPaymentsPage} />
@@ -273,9 +274,9 @@ function PlanSummary({ plan }: { plan: InstallmentPlan }) {
       sx={{ alignSelf: "flex-start" }}
     />
     <Typography>Full purchase: <CardAmount amount={plan.purchase_amount} currency={plan} /> · {plan.installment_count} monthly interest-free installments</Typography>
-    <Typography>
+    {plan.billed_count !== undefined && plan.remaining_scheduled_amount !== undefined ? <Typography>
       {plan.billed_count} of {plan.installment_count} billed · Remaining scheduled: <CardAmount amount={plan.remaining_scheduled_amount} currency={plan} />
-    </Typography>
+    </Typography> : null}
     {plan.next_installment ? <Typography>Next scheduled portion: <CardAmount amount={plan.next_installment.principal_amount} currency={plan} /> · {billingDate(plan.next_installment.scheduled_billing_date)}
     </Typography> : null}
     <Typography variant="body2" color="text.secondary">Billing progress describes the schedule; it does not indicate how much has been paid.</Typography>
@@ -293,7 +294,7 @@ export function InstallmentsView({ accountId, state, filters, onPage, returnTo }
       {(page) => <>
         {page.data.length ? page.data.map((plan) => <Section key={plan.id} title={plan.description}>
           <Link href={`/accounts/${accountId}/installments/${plan.id}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`}>View plan</Link>
-          <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(returnTo || `/accounts/${accountId}/installments`)}`}>Original purchase · {new Date(plan.purchase_date).toLocaleDateString()}
+          <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(returnTo || `/accounts/${accountId}/installments`)}`}>Original purchase{plan.purchase_date ? ` · ${new Date(plan.purchase_date).toLocaleDateString()}` : ""}
           </Link>
           <PlanSummary plan={plan} />
         </Section>) : <Alert severity="info">No installment plans match these filters.</Alert>}
@@ -307,10 +308,10 @@ export function InstallmentDetailView({ plan, schedule, onPage, returnTo }: { pl
   return <Stack spacing={3}>
     <PageHeader
       title={plan.description}
-      description={`Installment plan · Billing timezone: ${plan.billing_timezone}`}
+      description={plan.billing_timezone ? `Installment plan · Billing timezone: ${plan.billing_timezone}` : "Installment plan"}
     />
     <CardNavigation accountId={plan.account_id} current="Installments" />
-    <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(purchaseReturn)}`}>View original purchase · {new Date(plan.purchase_date).toLocaleDateString()}
+    <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(purchaseReturn)}`}>View original purchase{plan.purchase_date ? ` · ${new Date(plan.purchase_date).toLocaleDateString()}` : ""}
     </Link>
     <PlanSummary plan={plan} />
     <Link href={returnTo || `/accounts/${plan.account_id}/installments`}>Back to previous page</Link>

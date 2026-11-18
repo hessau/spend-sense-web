@@ -31,7 +31,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "transactional or savings",
+            "description": "transactional, savings or credit",
             "required": false,
             "schema": {
               "type": "string"
@@ -119,8 +119,22 @@
         "tags": [
           "Accounts"
         ],
-        "description": "Create an active account atomically with required currencies, exactly one primary, and optional opening balances as decimal strings. Nonzero openings create auditable adjustments. Dates accept RFC3339 offsets and default to server UTC. Obtain type/currency IDs from reference data. Owner/status fields are rejected.",
+        "description": "Create an active account atomically with required currencies, exactly one primary, and optional opening balances as decimal strings. Nonzero openings create auditable adjustments. Dates accept RFC3339 offsets and default to server UTC. Obtain type/currency IDs from reference data. Owner/status fields are rejected. Credit cards require credit_card_settings, exactly one zero-opening currency, and Idempotency-Key; identical retries replay the original account result.",
         "operationId": "create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Required for credit-card creation; optional for other accounts. Reuse the same key and normalized intent after network failure.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -189,7 +203,7 @@
             }
           },
           "409": {
-            "description": "self_person_required",
+            "description": "self_person_required or idempotency_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -472,6 +486,406 @@
           },
           "404": {
             "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/credit-card-settings": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Read preserved card settings. Missing, foreign and non-card accounts return the same 404.",
+        "operationId": "settings",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned credit card account ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Card settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_CardSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Change or clear credit_limit using expected_version. Null clears; omission is invalid. Limit reductions below debt are allowed. Calendar changes are unsupported. No-op preserves version.",
+        "operationId": "update_settings",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned credit card account ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_CardSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "settings_version_conflict or card_lifecycle_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/credit-card-summary": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Authoritative exact debt, credit, all unpaid/overdue obligations and unallocated funds from one snapshot. next_payment is the earliest unpaid closed bill, including overdue bills; null means none. open_statement is a separate estimate. Capabilities carry blocked reasons. No limit produces null limit/availability/excess/is_over_limit.",
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned card ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "currency_id",
+            "in": "query",
+            "description": "Optional card currency",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Card summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_CardSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found; includes non-card or mismatched currency",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/credit-impact-preview": {
+      "post": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Read-only preview of a full expense against recorded credit. Optional transaction_id replaces an existing eligible expense amount. No credit is reserved. Over-limit warnings are successful, nonblocking responses.",
+        "operationId": "credit_preview",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned credit card account ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Preview with nonblocking warnings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "card_lifecycle_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -1045,6 +1459,359 @@
         ]
       }
     },
+    "/v1/accounts/{accountId}/installment-forecast": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Unbilled installment principal by payment due month, including zero months. Bills retain exact closing/due/period dates; multiple periods may share a due month. Excludes already billed portions, unknown future purchases and prepayment netting. has_more means scheduled unbilled principal exists after the requested window. Read-only, including inactive/closed history.",
+        "operationId": "forecast",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned card ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "currency_id",
+            "in": "query",
+            "description": "Optional card currency",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "from_month",
+            "in": "query",
+            "description": "YYYY-MM, default current local month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "description": "1–24, default 12",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded monthly forecast",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_InstallmentForecastResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found; includes non-card or mismatched currency",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/installment-plans": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Plans ordered by ID descending. Status describes billing, never payment. Backend pagination is independent of schedule rows.",
+        "operationId": "plan_list",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned card ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "currency_id",
+            "in": "query",
+            "description": "Currency filter",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "active or fully_billed",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Default 50, max 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/installment-preview": {
+      "post": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Read-only exact monthly schedule and full-purchase credit impact. Returns expected settings version and date-only closing/due dates. Does not reserve credit or create ledger rows.",
+        "operationId": "installment_preview",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned active credit card ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallmentPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Schedule preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_InstallmentPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "settings_version_conflict, closed_period or card_lifecycle_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/accounts/{accountId}/reactivate": {
       "post": {
         "tags": [
@@ -1117,6 +1884,241 @@
           },
           "409": {
             "description": "account_closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/statements": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Statements ordered by period descending. Draft totals are estimates; draft payment status and remaining payment are null. GET never closes or creates statements.",
+        "operationId": "statements",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned card ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "currency_id",
+            "in": "query",
+            "description": "Currency filter",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "draft or closed",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Default 50, max 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statement page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{accountId}/unallocated-card-payments": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Discover incoming transfer amounts not yet allocated, including prepayments and excess. Funds already changed card credit when recorded; allocation does not move them again.",
+        "operationId": "unallocated_payments",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "Owned resource ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Default 50, max 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnallocatedPaymentsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1321,6 +2323,94 @@
             }
           }
         }
+      }
+    },
+    "/v1/installment-plans/{planId}": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Read purchase identity, full amount and schedule. Historical inactive/closed account data remains visible. Fully billed is distinct from paid.",
+        "operationId": "plan_detail",
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "description": "Owned installment plan ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan and schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PlanDetailsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
       }
     },
     "/v1/me/profile": {
@@ -1582,6 +2672,804 @@
         ]
       }
     },
+    "/v1/statements/{statementId}": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Read one tracked bill, including inactive/closed account history. Closed is distinct from paid. Monetary values are exact decimal strings; dates use the card timezone.",
+        "operationId": "statement",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned statement ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_StatementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/statements/{statementId}/close": {
+      "post": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "After the full local closing day, freeze eligible items and atomically create the immediate next draft. expected_version must match the reviewed draft. Retrying an already closed statement returns it even with an older version. Inactive card obligations can be closed.",
+        "operationId": "close_statement",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned statement ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseStatementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Closed statement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_StatementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "statement_version_conflict, statement_not_ready or card_lifecycle_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/statements/{statementId}/items": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Paginated bill breakdown. Draft item IDs are null, with stable purchase/installment source IDs. Closed item labels/amounts are snapshots. statement_version identifies the parent used for this page; refetch if versions differ across pages.",
+        "operationId": "statement_items",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned statement ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Default 50, max 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementItemsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/statements/{statementId}/payment-allocations": {
+      "post": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Allocate available incoming transfer funds to a closed bill without moving money. Key scope is allocate_payment. One immutable allocation per bill/transfer; identical key replay returns the original snapshot.",
+        "operationId": "allocate_payment",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned resource ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Required operation-scoped durable retry key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocatePaymentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict, payment_allocation_conflict or card_lifecycle_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/statements/{statementId}/payment-preview": {
+      "post": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Read-only snapshot of same-currency payment effects. Does not reserve funds, create receipts or move money. Negative source balances are permitted. Payment revalidates eligibility at commit time; preview balances may change.",
+        "operationId": "payment_preview",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned closed statement ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Payment effects at the calculation instant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PaymentPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fields, amount or date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "payment_allocation_conflict or card_lifecycle_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/statements/{statementId}/payments": {
+      "get": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "List immutable allocations by descending ID, including historical card records. Totals are available on statement detail.",
+        "operationId": "payments",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned resource ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Default 50, max 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Credit cards"
+        ],
+        "description": "Atomically create a same-currency transfer and allocate it to a closed bill. Reject excess over remainder. Key scope is pay_statement; identical retry returns the original snapshot. Refetch the statement for current status.",
+        "operationId": "pay_statement",
+        "parameters": [
+          {
+            "name": "statementId",
+            "in": "path",
+            "description": "Owned resource ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Required operation-scoped durable retry key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayStatementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json or validation_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict, payment_allocation_conflict or card_lifecycle_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/timezones": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "description": "Available billing timezone IDs for Mexico and the 50 US states plus DC. New card selections must use an exact returned ID. Static catalog ordered by country and region; no database reads or writes in this handler.",
+        "operationId": "timezones",
+        "responses": {
+          "200": {
+            "description": "Available billing timezones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_Vec_TimezoneResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/transactions": {
       "get": {
         "tags": [
@@ -1812,14 +3700,18 @@
                     "amount": "1250",
                     "category_id": 1,
                     "created_at": "2026-11-12T16:00:00+00:00",
+                    "credit_impact": null,
                     "currency_id": 1,
                     "description": "Salary",
                     "id": 7,
+                    "installment_plan": null,
                     "is_opening_balance": false,
                     "notes": null,
                     "transaction_date": "2026-11-12T16:00:00+00:00",
+                    "transfer_id": null,
                     "type": "income",
-                    "updated_at": "2026-11-12T16:00:00+00:00"
+                    "updated_at": "2026-11-12T16:00:00+00:00",
+                    "warnings": []
                   }
                 }
               }
@@ -2609,7 +4501,8 @@
           "account_type_id",
           "account_type_name",
           "category",
-          "status"
+          "status",
+          "credit_card_settings"
         ],
         "properties": {
           "account_type_id": {
@@ -2628,6 +4521,16 @@
           "category": {
             "type": "string"
           },
+          "credit_card_settings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CardSettingsResponse"
+              }
+            ]
+          },
           "currencies": {
             "type": "array",
             "items": {
@@ -2643,6 +4546,23 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "ActionCapabilityResponse": {
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "blocked_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -2664,6 +4584,289 @@
               "string",
               "null"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AllocatePaymentRequest": {
+        "type": "object",
+        "required": [
+          "transfer_id",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "transfer_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CardCapabilitiesResponse": {
+        "type": "object",
+        "required": [
+          "record_purchase",
+          "record_payment",
+          "allocate_payment",
+          "edit_credit_limit",
+          "edit_billing_calendar",
+          "close_card"
+        ],
+        "properties": {
+          "allocate_payment": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "close_card": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "edit_billing_calendar": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "edit_credit_limit": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "record_payment": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "record_purchase": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          }
+        }
+      },
+      "CardPagination": {
+        "type": "object",
+        "required": [
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "properties": {
+          "has_more": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CardSettingsInput": {
+        "type": "object",
+        "required": [
+          "closing_day",
+          "billing_timezone"
+        ],
+        "properties": {
+          "billing_timezone": {
+            "type": "string"
+          },
+          "closing_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_days_after_close": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "due_rule": {
+            "$ref": "#/components/schemas/DueRuleDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CardSettingsResponse": {
+        "type": "object",
+        "required": [
+          "closing_day",
+          "due_rule",
+          "billing_timezone",
+          "version"
+        ],
+        "properties": {
+          "billing_timezone": {
+            "type": "string"
+          },
+          "closing_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_days_after_close": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "due_rule": {
+            "$ref": "#/components/schemas/DueRuleDto"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CardSummaryResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "currency_id",
+          "currency_code",
+          "signed_balance",
+          "total_debt",
+          "card_credit",
+          "unpaid_statement_count",
+          "unpaid_statement_total",
+          "overdue_statement_count",
+          "overdue_statement_total",
+          "open_regular_total",
+          "open_installment_total",
+          "unbilled_installment_total",
+          "unallocated_payment_total",
+          "unallocated_payment_count",
+          "closing_pending",
+          "capabilities",
+          "calculated_at"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "available_credit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/CardCapabilitiesResponse"
+          },
+          "card_credit": {
+            "type": "string"
+          },
+          "closing_pending": {
+            "type": "boolean"
+          },
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_over_limit": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "next_payment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatementResponse"
+              }
+            ]
+          },
+          "open_installment_total": {
+            "type": "string"
+          },
+          "open_regular_total": {
+            "type": "string"
+          },
+          "open_statement": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatementResponse"
+              }
+            ]
+          },
+          "over_limit_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue_statement_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "overdue_statement_total": {
+            "type": "string"
+          },
+          "signed_balance": {
+            "type": "string"
+          },
+          "total_debt": {
+            "type": "string"
+          },
+          "unallocated_payment_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unallocated_payment_total": {
+            "type": "string"
+          },
+          "unbilled_installment_total": {
+            "type": "string"
+          },
+          "unpaid_statement_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unpaid_statement_total": {
+            "type": "string"
+          }
+        }
+      },
+      "CloseStatementRequest": {
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false
@@ -2691,7 +4894,7 @@
               "string",
               "null"
             ],
-            "description": "Missing username: 3\u201330 ASCII letters, digits, underscores or hyphens."
+            "description": "Missing username: 3–30 ASCII letters, digits, underscores or hyphens."
           }
         },
         "additionalProperties": false
@@ -2712,6 +4915,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "credit_card_settings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CardSettingsInput"
+              }
             ]
           },
           "currencies": {
@@ -2769,6 +4982,16 @@
           },
           "description": {
             "type": "string"
+          },
+          "installment_plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InstallmentPlanInput"
+              }
+            ]
           },
           "notes": {
             "type": [
@@ -2847,6 +5070,45 @@
           }
         },
         "additionalProperties": false
+      },
+      "CreditImpactResponse": {
+        "type": "object",
+        "required": [
+          "current_balance",
+          "projected_balance"
+        ],
+        "properties": {
+          "available_credit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current_balance": {
+            "type": "string"
+          },
+          "projected_available_credit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "projected_balance": {
+            "type": "string"
+          },
+          "projected_over_limit_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "CurrencyBalance": {
         "type": "object",
@@ -2946,7 +5208,8 @@
               "account_type_id",
               "account_type_name",
               "category",
-              "status"
+              "status",
+              "credit_card_settings"
             ],
             "properties": {
               "account_type_id": {
@@ -2964,6 +5227,16 @@
               },
               "category": {
                 "type": "string"
+              },
+              "credit_card_settings": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CardSettingsResponse"
+                  }
+                ]
               },
               "currencies": {
                 "type": "array",
@@ -2985,6 +5258,191 @@
           }
         }
       },
+      "DataEnvelope_CardSettingsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "closing_day",
+              "due_rule",
+              "billing_timezone",
+              "version"
+            ],
+            "properties": {
+              "billing_timezone": {
+                "type": "string"
+              },
+              "closing_day": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "credit_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "due_days_after_close": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "minimum": 0
+              },
+              "due_rule": {
+                "$ref": "#/components/schemas/DueRuleDto"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_CardSummaryResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "account_id",
+              "currency_id",
+              "currency_code",
+              "signed_balance",
+              "total_debt",
+              "card_credit",
+              "unpaid_statement_count",
+              "unpaid_statement_total",
+              "overdue_statement_count",
+              "overdue_statement_total",
+              "open_regular_total",
+              "open_installment_total",
+              "unbilled_installment_total",
+              "unallocated_payment_total",
+              "unallocated_payment_count",
+              "closing_pending",
+              "capabilities",
+              "calculated_at"
+            ],
+            "properties": {
+              "account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "available_credit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "calculated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "capabilities": {
+                "$ref": "#/components/schemas/CardCapabilitiesResponse"
+              },
+              "card_credit": {
+                "type": "string"
+              },
+              "closing_pending": {
+                "type": "boolean"
+              },
+              "credit_limit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "is_over_limit": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "next_payment": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StatementResponse"
+                  }
+                ]
+              },
+              "open_installment_total": {
+                "type": "string"
+              },
+              "open_regular_total": {
+                "type": "string"
+              },
+              "open_statement": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StatementResponse"
+                  }
+                ]
+              },
+              "over_limit_amount": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "overdue_statement_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "overdue_statement_total": {
+                "type": "string"
+              },
+              "signed_balance": {
+                "type": "string"
+              },
+              "total_debt": {
+                "type": "string"
+              },
+              "unallocated_payment_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "unallocated_payment_total": {
+                "type": "string"
+              },
+              "unbilled_installment_total": {
+                "type": "string"
+              },
+              "unpaid_statement_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "unpaid_statement_total": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "DataEnvelope_HealthStatus": {
         "type": "object",
         "required": [
@@ -2999,6 +5457,289 @@
             "properties": {
               "status": {
                 "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_InstallmentForecastResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "account_id",
+              "currency_id",
+              "currency_code",
+              "from_month",
+              "months",
+              "items",
+              "has_more",
+              "calculated_at"
+            ],
+            "properties": {
+              "account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "calculated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "from_month": {
+                "type": "string"
+              },
+              "has_more": {
+                "type": "boolean"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ForecastMonthResponse"
+                }
+              },
+              "months": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_InstallmentPreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "account_id",
+              "currency_id",
+              "currency_code",
+              "purchase_amount",
+              "settings_version",
+              "installments",
+              "credit_impact",
+              "warnings"
+            ],
+            "properties": {
+              "account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "credit_impact": {
+                "$ref": "#/components/schemas/CreditImpactResponse"
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "installments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InstallmentResponse"
+                }
+              },
+              "purchase_amount": {
+                "type": "string"
+              },
+              "settings_version": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WarningResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_PaymentPreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "source_account_id",
+              "destination_account_id",
+              "currency_id",
+              "currency_code",
+              "decimal_places",
+              "source_balance_after",
+              "destination_balance_after",
+              "allocation_amount",
+              "remaining_payment_after",
+              "statement_version",
+              "calculated_at"
+            ],
+            "properties": {
+              "allocation_amount": {
+                "type": "string"
+              },
+              "calculated_at": {
+                "type": "string"
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "decimal_places": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "destination_account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "destination_balance_after": {
+                "type": "string"
+              },
+              "remaining_payment_after": {
+                "type": "string"
+              },
+              "source_account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "source_balance_after": {
+                "type": "string"
+              },
+              "statement_version": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_PaymentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "allocation",
+              "statement_total",
+              "allocated_payments",
+              "remaining_payment",
+              "payment_status",
+              "credit_impact"
+            ],
+            "properties": {
+              "allocated_payments": {
+                "type": "string"
+              },
+              "allocation": {
+                "$ref": "#/components/schemas/PaymentAllocationResponse"
+              },
+              "credit_impact": {
+                "$ref": "#/components/schemas/CreditImpactResponse"
+              },
+              "payment_status": {
+                "type": "string"
+              },
+              "remaining_payment": {
+                "type": "string"
+              },
+              "statement_total": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_PlanDetailsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanListResponse"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "installments"
+                ],
+                "properties": {
+                  "installments": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/InstallmentResponse"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "DataEnvelope_PreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "account_id",
+              "currency_id",
+              "currency_code",
+              "credit_impact",
+              "warnings"
+            ],
+            "properties": {
+              "account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "credit_impact": {
+                "$ref": "#/components/schemas/CreditImpactResponse"
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WarningResponse"
+                }
               }
             }
           }
@@ -3030,6 +5771,122 @@
               },
               "user": {
                 "$ref": "#/components/schemas/UserResponse"
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_StatementResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "account_id",
+              "currency_id",
+              "currency_code",
+              "period_start",
+              "period_end_exclusive",
+              "closing_date",
+              "due_date",
+              "billing_timezone",
+              "status",
+              "version",
+              "statement_total",
+              "allocated_payments",
+              "is_overdue",
+              "item_count",
+              "can_close",
+              "capabilities",
+              "calculated_at"
+            ],
+            "properties": {
+              "account_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "allocated_payments": {
+                "type": "string"
+              },
+              "billing_timezone": {
+                "type": "string"
+              },
+              "calculated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "can_close": {
+                "type": "boolean"
+              },
+              "capabilities": {
+                "$ref": "#/components/schemas/StatementCapabilitiesResponse"
+              },
+              "closed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "closing_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "is_overdue": {
+                "type": "boolean"
+              },
+              "item_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "payment_status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "period_end_exclusive": {
+                "type": "string",
+                "format": "date"
+              },
+              "period_start": {
+                "type": "string",
+                "format": "date"
+              },
+              "remaining_payment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "statement_total": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int64"
               }
             }
           }
@@ -3099,6 +5956,9 @@
             "type": "object",
             "required": [
               "id",
+              "installment_plan",
+              "credit_impact",
+              "warnings",
               "transfer_id",
               "account_id",
               "currency_id",
@@ -3138,6 +5998,16 @@
               "created_at": {
                 "type": "string"
               },
+              "credit_impact": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreditImpactResponse"
+                  }
+                ]
+              },
               "currency_id": {
                 "type": "integer",
                 "format": "int64"
@@ -3148,6 +6018,16 @@
               "id": {
                 "type": "integer",
                 "format": "int64"
+              },
+              "installment_plan": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PlanSummaryResponse"
+                  }
+                ]
               },
               "is_opening_balance": {
                 "type": "boolean"
@@ -3180,6 +6060,12 @@
               },
               "updated_at": {
                 "type": "string"
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WarningResponse"
+                }
               }
             }
           }
@@ -3334,7 +6220,8 @@
                 "account_type_id",
                 "account_type_name",
                 "category",
-                "status"
+                "status",
+                "credit_card_settings"
               ],
               "properties": {
                 "account_type_id": {
@@ -3352,6 +6239,16 @@
                 },
                 "category": {
                   "type": "string"
+                },
+                "credit_card_settings": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CardSettingsResponse"
+                    }
+                  ]
                 },
                 "currencies": {
                   "type": "array",
@@ -3373,6 +6270,86 @@
             }
           }
         }
+      },
+      "DataEnvelope_Vec_TimezoneResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "country_code"
+              ],
+              "properties": {
+                "country_code": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DueRuleDto": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "days",
+              "type"
+            ],
+            "properties": {
+              "days": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "days_after_close"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "day",
+              "month_offset",
+              "type"
+            ],
+            "properties": {
+              "day": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "month_offset": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "day_of_month"
+                ]
+              }
+            }
+          }
+        ]
       },
       "ErrorBody": {
         "type": "object",
@@ -3425,6 +6402,76 @@
           }
         }
       },
+      "ForecastBillResponse": {
+        "type": "object",
+        "required": [
+          "period_start",
+          "period_end_exclusive",
+          "closing_date",
+          "due_date",
+          "scheduled_principal",
+          "installment_count"
+        ],
+        "properties": {
+          "closing_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "installment_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "period_end_exclusive": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "scheduled_principal": {
+            "type": "string"
+          },
+          "statement_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "ForecastMonthResponse": {
+        "type": "object",
+        "required": [
+          "month",
+          "scheduled_principal",
+          "installment_count",
+          "bills"
+        ],
+        "properties": {
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastBillResponse"
+            }
+          },
+          "installment_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "month": {
+            "type": "string"
+          },
+          "scheduled_principal": {
+            "type": "string"
+          }
+        }
+      },
       "HealthStatus": {
         "type": "object",
         "required": [
@@ -3433,6 +6480,212 @@
         "properties": {
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "InstallmentForecastResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "currency_id",
+          "currency_code",
+          "from_month",
+          "months",
+          "items",
+          "has_more",
+          "calculated_at"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "from_month": {
+            "type": "string"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastMonthResponse"
+            }
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "InstallmentPlanInput": {
+        "type": "object",
+        "required": [
+          "installment_count",
+          "expected_settings_version"
+        ],
+        "properties": {
+          "expected_settings_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_billing_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "installment_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "InstallmentPreviewRequest": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "amount",
+          "transaction_date",
+          "installment_count",
+          "expected_settings_version"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expected_settings_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_billing_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "installment_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "transaction_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "InstallmentPreviewResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "currency_id",
+          "currency_code",
+          "purchase_amount",
+          "settings_version",
+          "installments",
+          "credit_impact",
+          "warnings"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "credit_impact": {
+            "$ref": "#/components/schemas/CreditImpactResponse"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "installments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstallmentResponse"
+            }
+          },
+          "purchase_amount": {
+            "type": "string"
+          },
+          "settings_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningResponse"
+            }
+          }
+        }
+      },
+      "InstallmentResponse": {
+        "type": "object",
+        "required": [
+          "installment_number",
+          "principal_amount",
+          "scheduled_billing_date",
+          "closing_date",
+          "due_date"
+        ],
+        "properties": {
+          "billed_statement_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "closing_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "installment_number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "principal_amount": {
+            "type": "string"
+          },
+          "scheduled_billing_date": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -3558,6 +6811,368 @@
         },
         "additionalProperties": false
       },
+      "PayStatementRequest": {
+        "type": "object",
+        "required": [
+          "source_account_id",
+          "amount",
+          "transfer_date"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transfer_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PaymentAllocationResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "statement_id",
+          "transfer_id",
+          "amount",
+          "created_at"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "statement_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transfer_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaymentListEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/CardPagination"
+          }
+        }
+      },
+      "PaymentPreviewRequest": {
+        "type": "object",
+        "required": [
+          "source_account_id",
+          "amount",
+          "transfer_date"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "source_account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transfer_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PaymentPreviewResponse": {
+        "type": "object",
+        "required": [
+          "source_account_id",
+          "destination_account_id",
+          "currency_id",
+          "currency_code",
+          "decimal_places",
+          "source_balance_after",
+          "destination_balance_after",
+          "allocation_amount",
+          "remaining_payment_after",
+          "statement_version",
+          "calculated_at"
+        ],
+        "properties": {
+          "allocation_amount": {
+            "type": "string"
+          },
+          "calculated_at": {
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "decimal_places": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "destination_account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destination_balance_after": {
+            "type": "string"
+          },
+          "remaining_payment_after": {
+            "type": "string"
+          },
+          "source_account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source_balance_after": {
+            "type": "string"
+          },
+          "statement_version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaymentResponse": {
+        "type": "object",
+        "required": [
+          "allocation",
+          "statement_total",
+          "allocated_payments",
+          "remaining_payment",
+          "payment_status",
+          "credit_impact"
+        ],
+        "properties": {
+          "allocated_payments": {
+            "type": "string"
+          },
+          "allocation": {
+            "$ref": "#/components/schemas/PaymentAllocationResponse"
+          },
+          "credit_impact": {
+            "$ref": "#/components/schemas/CreditImpactResponse"
+          },
+          "payment_status": {
+            "type": "string"
+          },
+          "remaining_payment": {
+            "type": "string"
+          },
+          "statement_total": {
+            "type": "string"
+          }
+        }
+      },
+      "PlanDetailsResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PlanListResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "installments"
+            ],
+            "properties": {
+              "installments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InstallmentResponse"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PlanListEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanListResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/CardPagination"
+          }
+        }
+      },
+      "PlanListResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "purchase_transaction_id",
+          "account_id",
+          "currency_id",
+          "currency_code",
+          "purchase_amount",
+          "description",
+          "status",
+          "installment_count",
+          "first_billing_date"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "first_billing_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "installment_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "purchase_amount": {
+            "type": "string"
+          },
+          "purchase_transaction_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "PlanSummaryResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "installment_count",
+          "first_billing_date"
+        ],
+        "properties": {
+          "first_billing_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "installment_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "PreviewInput": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transaction_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PreviewResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "currency_id",
+          "currency_code",
+          "credit_impact",
+          "warnings"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "credit_impact": {
+            "$ref": "#/components/schemas/CreditImpactResponse"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningResponse"
+            }
+          }
+        }
+      },
       "ProfileResponse": {
         "type": "object",
         "required": [
@@ -3593,6 +7208,25 @@
         },
         "additionalProperties": false
       },
+      "SettingsPatch": {
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "properties": {
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
       "Spending": {
         "type": "object",
         "required": [
@@ -3613,6 +7247,252 @@
             "type": "string"
           },
           "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StatementCapabilitiesResponse": {
+        "type": "object",
+        "required": [
+          "close",
+          "record_payment",
+          "allocate_payment"
+        ],
+        "properties": {
+          "allocate_payment": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "close": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          },
+          "record_payment": {
+            "$ref": "#/components/schemas/ActionCapabilityResponse"
+          }
+        }
+      },
+      "StatementItemResponse": {
+        "type": "object",
+        "required": [
+          "statement_id",
+          "purchase_transaction_id",
+          "billed_amount",
+          "purchase_amount",
+          "description"
+        ],
+        "properties": {
+          "billed_amount": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "installment_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "installment_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "installment_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "installment_plan_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "purchase_amount": {
+            "type": "string"
+          },
+          "purchase_transaction_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scheduled_billing_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StatementItemsEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "statement_id",
+          "statement_version",
+          "pagination"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementItemResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/CardPagination"
+          },
+          "statement_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "statement_version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StatementListEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/CardPagination"
+          }
+        }
+      },
+      "StatementResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "currency_id",
+          "currency_code",
+          "period_start",
+          "period_end_exclusive",
+          "closing_date",
+          "due_date",
+          "billing_timezone",
+          "status",
+          "version",
+          "statement_total",
+          "allocated_payments",
+          "is_overdue",
+          "item_count",
+          "can_close",
+          "capabilities",
+          "calculated_at"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "allocated_payments": {
+            "type": "string"
+          },
+          "billing_timezone": {
+            "type": "string"
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "can_close": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/StatementCapabilitiesResponse"
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "closing_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_overdue": {
+            "type": "boolean"
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "payment_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_end_exclusive": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "remaining_payment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statement_total": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
             "type": "integer",
             "format": "int64"
           }
@@ -3664,6 +7544,25 @@
           }
         }
       },
+      "TimezoneResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "country_code"
+        ],
+        "properties": {
+          "country_code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Totals": {
         "type": "object",
         "required": [
@@ -3710,6 +7609,9 @@
         "type": "object",
         "required": [
           "id",
+          "installment_plan",
+          "credit_impact",
+          "warnings",
           "transfer_id",
           "account_id",
           "currency_id",
@@ -3749,6 +7651,16 @@
           "created_at": {
             "type": "string"
           },
+          "credit_impact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CreditImpactResponse"
+              }
+            ]
+          },
           "currency_id": {
             "type": "integer",
             "format": "int64"
@@ -3759,6 +7671,16 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "installment_plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlanSummaryResponse"
+              }
+            ]
           },
           "is_opening_balance": {
             "type": "boolean"
@@ -3791,6 +7713,12 @@
           },
           "updated_at": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningResponse"
+            }
           }
         }
       },
@@ -3872,6 +7800,63 @@
           }
         }
       },
+      "UnallocatedPaymentResponse": {
+        "type": "object",
+        "required": [
+          "transfer_id",
+          "source_account_id",
+          "currency_id",
+          "destination_amount",
+          "allocated_amount",
+          "unallocated_amount",
+          "transfer_date"
+        ],
+        "properties": {
+          "allocated_amount": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destination_amount": {
+            "type": "string"
+          },
+          "source_account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transfer_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "transfer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unallocated_amount": {
+            "type": "string"
+          }
+        }
+      },
+      "UnallocatedPaymentsEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnallocatedPaymentResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/CardPagination"
+          }
+        }
+      },
       "UpdateAccount": {
         "type": "object",
         "properties": {
@@ -3933,6 +7918,21 @@
             ]
           }
         }
+      },
+      "WarningResponse": {
+        "type": "object",
+        "required": [
+          "code",
+          "blocking"
+        ],
+        "properties": {
+          "blocking": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -3944,6 +7944,14 @@
     }
   },
   "tags": [
+    {
+      "name": "Reference data",
+      "description": "Shared available options"
+    },
+    {
+      "name": "Credit cards",
+      "description": "Card settings, recorded credit and nonblocking warnings"
+    },
     {
       "name": "Transfers",
       "description": "Atomic caller-owned money movements"

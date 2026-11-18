@@ -337,3 +337,9 @@ export type Category = {
   is_system: boolean;
   transaction_count: number;
 };
+
+export type TimezoneOption = {
+  id: string;
+  name: string;
+  country_code: "MX" | "US";
+};

@@ -3,6 +3,7 @@ import { Alert, Button, Stack, TextField } from "@mui/material";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { AccountResponse, TransactionListEnvelope } from "../../../lib/api/models";
 import { request } from "../../../lib/api/browser";
+import { refreshFinancialResources } from "../../../lib/financial-refresh";
 import { safeReturn } from "../../../lib/finance";
 import { cardApi, isCard } from "../../../lib/credit-cards/api";
 import type { Statement, InstallmentPlan } from "../../../lib/credit-cards/models";
@@ -50,7 +51,7 @@ function useListQuery() {
   const router = useRouter();
   const path = usePathname();
   const query = new URLSearchParams();
-  for (const name of ["status", "period_from", "period_to"]) if (params.get(name)) query.set(name, params.get(name)!);
+  for (const name of ["status"]) if (params.get(name)) query.set(name, params.get(name)!);
   query.set("limit", "20");
   const offset = Number(params.get("offset") || 0);
   query.set("offset", String(Number.isSafeInteger(offset) && offset >= 0 ? offset : 0));
@@ -87,20 +88,6 @@ function StatementList({ accountId }: { accountId: string }) {
         <option value="draft">Draft</option>
         <option value="closed">Closed</option>
       </TextField>
-      <TextField
-        type="date"
-        label="Period from"
-        value={params.get("period_from") || ""}
-        onChange={(e) => filter("period_from", e.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
-      />
-      <TextField
-        type="date"
-        label="Period through"
-        value={params.get("period_to") || ""}
-        onChange={(e) => filter("period_to", e.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
-      />
     </Stack>}
   />;
 }
@@ -130,7 +117,9 @@ function StatementContent({ statement }: { statement: Statement }) {
     payments={readState(payments)}
     onItemsPage={(offset) => filter("items_offset", String(offset))}
     onPaymentsPage={(offset) => filter("payments_offset", String(offset))}
-    allocationAction={<StatementActions statement={statement} />}
+    allocationAction={items.value?.statement_version === statement.version
+      ? <StatementActions key={`${statement.id}:${statement.version}`} statement={statement} />
+      : <Alert severity="warning" action={<Button onClick={() => { items.reload(); refreshFinancialResources(["statements"]); }}>Refresh</Button>}>Statement contents must match the reviewed version before closing or allocating.</Alert>}
   />;
 }
 export function InstallmentsScreen({ accountId }: { accountId: string }) {
@@ -172,11 +161,14 @@ function PlanLoader({ accountId, planId }: { accountId: string; planId: string }
 }
 function PlanContent({ plan }: { plan: InstallmentPlan }) {
   const { query, filter, params } = useListQuery();
-  const result = useResource(() => cardApi.schedule(plan.id, query), [plan.id, query], ["plans"]);
+  const requestedOffset = Number(new URLSearchParams(query).get("offset") || 0);
+  const schedule = plan.schedule || [];
+  const offset = Math.max(0, Math.min(requestedOffset, Math.max(0, Math.floor((schedule.length - 1) / 20) * 20)));
+  const page = { data: schedule.slice(offset, offset + 20), pagination: { limit: 20, offset, has_more: offset + 20 < schedule.length } };
   return <InstallmentDetailView
     returnTo={params.get("returnTo") ? safeReturn(params.get("returnTo")) : `/accounts/${plan.account_id}/installments`}
     plan={plan}
-    schedule={readState(result)}
+    schedule={{ status: "ready", value: page }}
     onPage={(offset) => filter("offset", String(offset))}
   />;
 }

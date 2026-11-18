@@ -20,15 +20,22 @@ async function api<T>(page: Page, path: string, input?: unknown) {
   return (await response.json()).data as T;
 }
 async function choose(page: Page, label: string, option: string) {
-  await page.getByRole("combobox", { name: label, exact: true }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+  const field = page.getByRole("combobox", { name: label, exact: true });
+  if (await field.evaluate((element) => element.tagName === "SELECT")) {
+    await field.selectOption({ label: option });
+  } else {
+    await field.click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  }
 }
 async function reference(page: Page) {
   const currencies = await api<Currency[]>(page, "currencies");
   const types = await api<AccountType[]>(page, "account-types");
   expect(currencies.length).toBeGreaterThan(0);
   expect(types.length).toBeGreaterThan(0);
-  return { currency: currencies[0]!, type: types[0]! };
+  const type = types.find((t) => ["transactional", "savings"].includes(t.category));
+  expect(type).toBeDefined();
+  return { currency: currencies[0]!, type: type! };
 }
 async function account(page: Page, label: string) {
   const { currency, type } = await reference(page);
@@ -65,14 +72,14 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
     const { currency } = await reference(page);
     const label = name("account");
     await page.goto("/accounts/new");
-    await page.getByLabel("Account name", { exact: true }).fill(label);
+    await page.getByRole("textbox", { name: "Account name", exact: true }).fill(label);
     const checkbox = page.getByRole("checkbox", {
       name: `${currency.code} — ${currency.name}`,
       exact: true,
     });
     await checkbox.check();
     await page
-      .getByLabel(`${currency.code} opening balance`, { exact: true })
+      .getByRole("textbox", { name: `${currency.code} opening balance`, exact: true })
       .fill("-25");
     await page
       .getByRole("button", { name: "Save account", exact: true })
@@ -84,7 +91,7 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
     try {
       const saved = await api<AccountResponse>(page, `accounts/${id}`);
       expect(
-        saved.currencies.find((c) => c.currency_id === currency.id)?.balance,
+        saved.currencies.find((c) => c.currency_id === currency.id)?.balance.replace(/\.0+$/, ""),
       ).toBe("-25");
     } finally {
       await close(page, id);
@@ -102,9 +109,9 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
     });
     try {
       await page.goto(`/transactions/new?account_id=${a.id}`);
-      await page.getByLabel("Amount", { exact: true }).fill("12");
+      await page.getByRole("textbox", { name: "Amount", exact: true }).fill("12");
       await choose(page, "Category", category.name);
-      await page.getByLabel("Description", { exact: true }).fill(description);
+      await page.getByRole("textbox", { name: "Description", exact: true }).fill(description);
       await page
         .getByRole("button", { name: "Save transaction", exact: true })
         .click();
@@ -112,7 +119,7 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
       await page
         .getByRole("button", { name: "Edit transaction", exact: true })
         .click();
-      await page.getByLabel("Amount", { exact: true }).fill("15");
+      await page.getByRole("textbox", { name: "Amount", exact: true }).fill("15");
       await page
         .getByRole("button", { name: "Save transaction", exact: true })
         .click();
@@ -121,7 +128,7 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
           async () =>
             (
               await api<AccountResponse>(page, `accounts/${a.id}`)
-            ).currencies.find((p) => p.currency_id === c.currency_id)?.balance,
+            ).currencies.find((p) => p.currency_id === c.currency_id)?.balance.replace(/\.0+$/, ""),
         )
         .toBe("85");
       await page.getByRole("link", { name: description, exact: true }).click();
@@ -134,7 +141,7 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
           async () =>
             (
               await api<AccountResponse>(page, `accounts/${a.id}`)
-            ).currencies.find((p) => p.currency_id === c.currency_id)?.balance,
+            ).currencies.find((p) => p.currency_id === c.currency_id)?.balance.replace(/\.0+$/, ""),
         )
         .toBe("100");
     } finally {
@@ -151,7 +158,7 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
     try {
       await page.goto(`/transfers/new?account_id=${source.id}`);
       await choose(page, "Destination account", destination.name);
-      await page.getByLabel("Source amount", { exact: true }).fill("20");
+      await page.getByRole("textbox", { name: "Source amount", exact: true }).fill("20");
       await page
         .getByLabel("Description (optional)", { exact: true })
         .fill(description);
@@ -170,11 +177,11 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
       ).toBeVisible();
       expect(
         (await api<AccountResponse>(page, `accounts/${source.id}`))
-          .currencies[0]?.balance,
+          .currencies[0]?.balance.replace(/\.0+$/, ""),
       ).toBe("80");
       expect(
         (await api<AccountResponse>(page, `accounts/${destination.id}`))
-          .currencies[0]?.balance,
+          .currencies[0]?.balance.replace(/\.0+$/, ""),
       ).toBe("120");
       await page
         .getByRole("button", { name: "Delete transfer", exact: true })
@@ -184,12 +191,12 @@ test.describe("authenticated finance workflows against a dedicated test API", ()
         .poll(
           async () =>
             (await api<AccountResponse>(page, `accounts/${source.id}`))
-              .currencies[0]?.balance,
+              .currencies[0]?.balance.replace(/\.0+$/, ""),
         )
         .toBe("100");
       expect(
         (await api<AccountResponse>(page, `accounts/${destination.id}`))
-          .currencies[0]?.balance,
+          .currencies[0]?.balance.replace(/\.0+$/, ""),
       ).toBe("100");
     } finally {
       await close(page, source.id);
