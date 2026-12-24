@@ -21,7 +21,12 @@ step "Production build" pnpm build
 step "Storybook build" pnpm build:storybook
 
 if [ -n "${SPENDSENSE_E2E_STORAGE_STATE:-}" ] && [ "${SPENDSENSE_E2E_ALLOW_WRITES:-}" = 1 ]; then
-  step "Browser tests" pnpm --filter @spendsense/web test:e2e
+  results=$(mktemp)
+  browser_tests() { pnpm --filter @spendsense/web test:e2e 2>&1 | tee "$results"; return "${PIPESTATUS[0]}"; }
+  step "Browser tests" browser_tests
+  skipped=$(grep -oE '[0-9]+ skipped' "$results" | tail -n 1 || true)
+  rm -f "$results"
+  if [ -n "$skipped" ]; then skip "Some browser tests" "$skipped; they need more test data (see End-to-end tests in README.md)"; fi
 else
   skip "Browser tests" "they need a running API and a signed-in test user (see End-to-end tests in README.md)"
 fi
@@ -29,7 +34,8 @@ fi
 if ! size=$(./scripts/pr-size "$base" 2>/dev/null); then
   skip "Size" "cannot compare with $base; run git fetch"
 elif [ "$size" -gt 800 ]; then
-  echo "  WARNING  Size: $size changed lines since $base, over 800. Split it into a stack."
+  echo "  FAIL     Size: $size changed lines since $base, over 800. Split it into a stack, or set BASE to the branch below this one."
+  failed=$((failed + 1))
 else
   echo "  ok       Size: $size of 800 changed lines since $base"
 fi
