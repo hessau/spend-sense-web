@@ -1,0 +1,24 @@
+# Protected files: a change here needs the owner's approval.
+# GitHub enforces this once "Require review from Code Owners" is on in the main ruleset.
+# That waits for Claude's own GitHub identity: nobody can approve their own pull request.
+
+# The checks themselves
+/.github/ @hessau
+/.githooks/ @hessau
+/.claude/ @hessau
+/scripts/ @hessau
+/_typos.toml @hessau
+/eslint.config.mjs @hessau
+/tsconfig.base.json @hessau
+/apps/web/vitest.config.ts @hessau
+/apps/web/playwright.config.ts @hessau
+/apps/web/e2e/ @hessau
+
+# Sign-in, the server boundary and the API client
+/apps/web/proxy.ts @hessau
+/apps/web/app/api/ @hessau
+/apps/web/lib/auth/ @hessau
+/apps/web/lib/api/ @hessau
+
+# Safe retry for payments
+/apps/web/lib/financial-operations.ts @hessau
