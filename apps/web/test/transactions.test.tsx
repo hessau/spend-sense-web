@@ -190,8 +190,11 @@ describe("saving a new transaction", () => {
     expect(mocks.data).not.toHaveBeenCalled();
   });
 
-  it("locks the form after a lost response and retries with the same key and values", async () => {
-    mocks.data.mockRejectedValueOnce(lost()).mockResolvedValueOnce({ id: 8 });
+  it.each([
+    ["a lost response", lost()],
+    ["a server error", new ApiError(503, { message: "Unavailable" })],
+  ])("locks the form after %s and retries with the same key and values", async (_, failure) => {
+    mocks.data.mockRejectedValueOnce(failure).mockResolvedValueOnce({ id: 8 });
     show(<TransactionForm />);
     await fillExpense();
     await click("Save transaction");
@@ -220,5 +223,6 @@ describe("saving a new transaction", () => {
     await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
     const keys = mocks.data.mock.calls.map((call) => call[1].headers["Idempotency-Key"]);
     expect(keys[0]).not.toBe(keys[1]);
+    expect(mocks.data.mock.calls[1]![1].json.amount).toBe("70");
   });
 });

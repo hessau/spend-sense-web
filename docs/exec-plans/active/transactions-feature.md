@@ -71,7 +71,8 @@ If part 3 or 4 grows past the limit, split transfers into their own part.
 - Existing tests cover saving a transfer after a lost response, but not the same case for a transaction, and nothing in the unit tests opens the transaction details page.
 - The import rule can use `eslint-plugin-import`, which is already installed with the Next.js lint setup.
 
-- The 11 new tests were checked by breaking the screen in eight ways. Each break makes a test fail.
+- The new tests were checked by breaking the screen in eleven ways. A second agent found three of those slipping through the first version. Each break now makes a test fail.
+- Tests now run in the Mexico City time zone. GitHub runs in UTC, where a missing time zone offset went unnoticed.
 - **Possible double recording, not fixed here.** If a response is lost and the retry is then rejected, for example because the session expired (401), the form unlocks and forgets the original request. Saving again sends a new idempotency key, so the same expense could be recorded twice. Card operations and transfers keep the original request in session storage; transactions do not. This changes behavior, so it needs its own bug fix PR with a failing test.
 
 ## Decision Log
