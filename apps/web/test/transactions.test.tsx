@@ -1,0 +1,224 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { SpendSenseProvider } from "@spendsense/financial-components";
+import { TransactionDetail, TransactionForm } from "../components/finance/transactions";
+import { ApiError } from "../lib/api/client";
+
+const mocks = vi.hoisted(() => ({
+  data: vi.fn(),
+  request: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+  params: new URLSearchParams(),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mocks.push, replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => mocks.params,
+  usePathname: () => "/transactions",
+}));
+vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: mocks.request }));
+vi.mock("../components/finance/workspace", async (original) => {
+  const currency = (id: number, code: string) => ({
+    currency_id: id, code, decimal_places: 2, status: "active", is_primary: id === 1, balance: "0",
+  });
+  return {
+    ...(await original<typeof import("../components/finance/workspace")>()),
+    useFinance: () => ({
+      refresh: mocks.refresh,
+      userId: 1,
+      cardsEnabled: false,
+      currencies: [
+        { id: 1, code: "MXN", name: "Peso", decimal_places: 2 },
+        { id: 2, code: "USD", name: "Dollar", decimal_places: 2 },
+      ],
+      types: [],
+      accounts: [1, 2].map((id) => ({
+        id, name: id === 1 ? "Wallet" : "Savings", account_type_id: 1, account_type_name: "Transactional",
+        category: "transactional", status: "active", alias: null,
+        currencies: [currency(1, "MXN"), currency(2, "USD")],
+      })),
+      categories: [
+        { id: 1, name: "Salary", type: "income", status: "active" },
+        { id: 2, name: "Food", type: "expense", status: "active" },
+      ],
+    }),
+  };
+});
+
+const expense = {
+  id: 7, account_id: 1, currency_id: 1, type: "expense", amount: "125.50", category_id: 2,
+  transfer_id: null, adjustment_direction: null, is_opening_balance: false,
+  transaction_date: "2026-11-10T18:00:00Z", description: "Groceries", notes: "Weekly shop",
+  created_at: "2026-11-10T18:00:00Z", updated_at: "2026-11-10T18:00:00Z",
+};
+const transfer = {
+  id: 3, source_account_id: 1, source_currency_id: 1, source_amount: "200.00",
+  destination_account_id: 2, destination_currency_id: 2, destination_amount: "10.00", exchange_rate: "0.05",
+  transfer_date: "2026-11-10T18:00:00Z", description: "Move to savings", notes: null,
+};
+const lost = () => new ApiError(0, { code: "network_error" });
+
+function show(node: ReactNode) {
+  return render(<SpendSenseProvider locale="es-MX" currency="MXN">{node}</SpendSenseProvider>);
+}
+const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+async function fillExpense() {
+  await userEvent.click(screen.getByRole("combobox", { name: "Category" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Food" }));
+  await userEvent.type(screen.getByLabelText(/Amount/), "80.25");
+  await userEvent.type(screen.getByLabelText(/Description/), "Lunch");
+}
+
+afterEach(cleanup);
+beforeEach(() => {
+  for (const mock of [mocks.data, mocks.request, mocks.push, mocks.refresh]) mock.mockReset();
+  mocks.params = new URLSearchParams();
+});
+
+describe("transaction details", () => {
+  it("shows the amount, category, account and notes", async () => {
+    mocks.data.mockResolvedValue(expense);
+    show(<TransactionDetail id="7" />);
+    await screen.findByRole("heading", { name: "Transaction details" });
+    expect(mocks.data.mock.calls).toEqual([["transactions/7"]]);
+    expect(screen.getByText(/−.*125\.50/)).toBeInTheDocument();
+    expect(screen.getByText("Food")).toBeInTheDocument();
+    expect(screen.getByText(/Wallet/)).toBeInTheDocument();
+    expect(screen.getByText("Notes: Weekly shop")).toBeInTheDocument();
+  });
+
+  it("loads the whole transfer for one of its movements", async () => {
+    mocks.data.mockImplementation(async (path: string) =>
+      path === "transfers/3" ? transfer : { ...expense, type: "transfer_out", category_id: null, transfer_id: 3 });
+    show(<TransactionDetail id="7" />);
+    await screen.findByRole("heading", { name: "Transfer details" });
+    expect(screen.getByText(/From Wallet/)).toHaveTextContent(/−.*200\.00/);
+    expect(screen.getByText(/To Savings/)).toHaveTextContent(/\+.*10\.00/);
+    expect(screen.getByText(/Exchange rate: 0\.05/)).toBeInTheDocument();
+  });
+
+  it("does not offer to edit or delete an opening balance", async () => {
+    mocks.data.mockResolvedValue({ ...expense, is_opening_balance: true });
+    show(<TransactionDetail id="7" />);
+    expect(await screen.findByText(/Opening entries are preserved/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit|Delete/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("editing", () => {
+  it("sends the changed transaction and returns to where the user came from", async () => {
+    mocks.params = new URLSearchParams("returnTo=/accounts/1");
+    mocks.data.mockResolvedValue(expense);
+    show(<TransactionDetail id="7" />);
+    await screen.findByRole("heading", { name: "Transaction details" });
+    await click("Edit transaction");
+    const amount = screen.getByLabelText(/Amount/);
+    expect(amount).toHaveValue("125.50");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "99.90");
+    await click("Save transaction");
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/accounts/1"));
+    expect(mocks.data).toHaveBeenLastCalledWith("transactions/7", {
+      method: "PATCH",
+      headers: {},
+      json: {
+        account_id: 1, currency_id: 1, type: "expense", amount: "99.90", category_id: 2, adjustment_direction: null,
+        transaction_date: "2026-11-10T18:00:00.000Z", description: "Groceries", notes: "Weekly shop",
+      },
+    });
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("deleting", () => {
+  async function openDialog() {
+    show(<TransactionDetail id="7" />);
+    await userEvent.click(await screen.findByRole("button", { name: /^Delete (transaction|transfer)$/ }));
+    return within(await screen.findByRole("dialog"));
+  }
+
+  it("asks first, and deletes only after confirming", async () => {
+    mocks.data.mockResolvedValue(expense);
+    const dialog = await openDialog();
+    expect(mocks.request).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/transactions"));
+    expect(mocks.request.mock.calls).toEqual([["transactions/7", { method: "DELETE" }]]);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes both sides of a transfer together", async () => {
+    mocks.data.mockImplementation(async (path: string) =>
+      path === "transfers/3" ? transfer : { ...expense, type: "transfer_out", category_id: null, transfer_id: 3 });
+    const dialog = await openDialog();
+    expect(dialog.getByText(/Both sides are deleted together/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(mocks.request.mock.calls).toEqual([["transfers/3", { method: "DELETE" }]]));
+  });
+
+  it("stays on the page and explains when the delete is rejected", async () => {
+    mocks.data.mockResolvedValue(expense);
+    mocks.request.mockRejectedValue(new ApiError(409, { message: "This change is not allowed." }));
+    const dialog = await openDialog();
+    await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    expect(await dialog.findByText(/This change is not allowed/)).toBeInTheDocument();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving a new transaction", () => {
+  it("sends one request when the button is pressed twice", async () => {
+    mocks.data.mockImplementation(() => new Promise(() => {}));
+    show(<TransactionForm />);
+    await fillExpense();
+    const form = screen.getByRole("button", { name: "Save transaction" }).closest("form")!;
+    // Both arrive before React draws the disabled form, so only the lock can stop the second.
+    act(() => {
+      for (let i = 0; i < 2; i++) form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(mocks.data).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an amount with too many decimals without sending it", async () => {
+    show(<TransactionForm />);
+    await fillExpense();
+    await userEvent.type(screen.getByLabelText(/Amount/), "9");
+    await click("Save transaction");
+    expect((await screen.findAllByText(/at most 2 decimal places/)).length).toBeGreaterThan(0);
+    expect(mocks.data).not.toHaveBeenCalled();
+  });
+
+  it("locks the form after a lost response and retries with the same key and values", async () => {
+    mocks.data.mockRejectedValueOnce(lost()).mockResolvedValueOnce({ id: 8 });
+    show(<TransactionForm />);
+    await fillExpense();
+    await click("Save transaction");
+    const retry = await screen.findByRole("button", { name: "Retry original request" });
+    expect(screen.getByLabelText(/Amount/)).toBeDisabled();
+    await userEvent.click(retry);
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/transactions"));
+    expect(mocks.data).toHaveBeenCalledTimes(2);
+    const [first, second] = mocks.data.mock.calls;
+    expect(first![1].headers["Idempotency-Key"]).toBeTruthy();
+    expect(first![1].json).toMatchObject({ amount: "80.25", description: "Lunch", category_id: 2 });
+    expect(second).toEqual(first);
+  });
+
+  it("lets the user correct a rejected transaction and sends it with a new key", async () => {
+    mocks.data.mockRejectedValueOnce(new ApiError(422, { message: "Check the amount." })).mockResolvedValueOnce({ id: 8 });
+    show(<TransactionForm />);
+    await fillExpense();
+    await click("Save transaction");
+    expect((await screen.findAllByText(/Check the amount/)).length).toBeGreaterThan(0);
+    const amount = screen.getByLabelText(/Amount/);
+    expect(amount).toBeEnabled();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "70");
+    await click("Save transaction");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    const keys = mocks.data.mock.calls.map((call) => call[1].headers["Idempotency-Key"]);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+});
