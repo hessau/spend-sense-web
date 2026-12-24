@@ -39,6 +39,12 @@ The Playwright tests in `apps/web/e2e` are separate. They need a running app and
 
 Report what you ran and the result. Do not say something works if you did not run it.
 
+## Pull requests
+
+- Keep each one under 800 changed lines (`./scripts/pr-size origin/main`). Split larger work into a stack of about four small PRs, each built on the one before, and say where each one sits.
+- When a check asks for a plan, put the plan file's path in the PR description.
+- Two agents review every PR. Fix or answer each comment before merging. [How the checks work](scripts/README.md).
+
 ## Code rules
 
 - Business rules belong to the API. Show what it calculates instead of calculating it again. Some older code still repeats rules, such as `apps/web/lib/credit-cards/dates.ts`.
