@@ -16,7 +16,15 @@ import {
 } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { data, request } from "../../lib/api/browser";
-import { ApiError } from "../../lib/api/client";
+import {
+  hasUnknownOutcome,
+  objectPayload,
+  operationStorageKey,
+  readOperation,
+  retainOperation,
+  retryLeavesOutcomeUnknown,
+  type PendingOperation,
+} from "../../lib/financial-operations";
 import type {
   TransactionResponse,
   TransactionListEnvelope,
@@ -267,26 +275,62 @@ export function TransactionsScreen() {
     </Stack>
   );
 }
+type Draft = Pick<
+  TransactionResponse,
+  | "account_id"
+  | "currency_id"
+  | "type"
+  | "amount"
+  | "category_id"
+  | "adjustment_direction"
+  | "transaction_date"
+  | "description"
+  | "notes"
+>;
+function recoverDraft(storageKey: string): {
+  pending?: PendingOperation<Draft>;
+  error?: unknown;
+} {
+  try {
+    return {
+      pending: readOperation(storageKey, (value): value is Draft =>
+        objectPayload(value),
+      ),
+    };
+  } catch (error) {
+    return { error };
+  }
+}
 export function TransactionForm({
   transaction,
 }: {
   transaction?: TransactionResponse;
 }) {
-  const { accounts, currencies, categories, refresh, cardsEnabled } = useFinance();
+  const { accounts, currencies, categories, refresh, cardsEnabled, userId } = useFinance();
   const params = useSearchParams();
   const router = useRouter();
+  // Only creating can record something twice. The original stays in this tab until its outcome is
+  // known, because an expired session leaves this page to sign in again.
+  const storageKey = operationStorageKey(userId, "transaction:new");
+  const [recovery] = useState(() =>
+    transaction || params.get("type") === "transfer"
+      ? {}
+      : recoverDraft(storageKey),
+  );
+  const recovered = recovery.pending;
+  const initial = recovered?.payload || transaction;
   const available = accounts.filter((a) => a.status === "active");
   const first =
-    transaction?.account_id ||
+    initial?.account_id ||
     Number(params.get("account_id")) ||
     available[0]?.id ||
     0;
   const [type, setType] = useState<string>(
-    transaction?.type || params.get("type") || "expense",
+    initial?.type || params.get("type") || "expense",
   );
   const [accountId, setAccount] = useState(first);
   const [currencyId, setCurrency] = useState(
-    transaction?.currency_id ||
+    initial?.currency_id ||
       accounts
         .find((a) => a.id === first)
         ?.currencies.find((c) => c.is_primary && c.status === "active")
@@ -294,19 +338,28 @@ export function TransactionForm({
       0,
   );
   const [categoryId, setCategory] = useState<number | "">(
-    transaction?.category_id || "",
+    initial?.category_id || "",
   );
   const [direction, setDirection] = useState(
-    transaction?.adjustment_direction || "increase",
+    initial?.adjustment_direction || "increase",
   );
-  const [amount, setAmount] = useState(transaction?.amount || "");
-  const [error, setError] = useState<unknown>();
+  const [amount, setAmount] = useState(initial?.amount || "");
+  const [error, setError] = useState<unknown>(
+    recovered
+      ? new Error(
+          "The outcome of this transaction is unknown. Retry the original request before recording another one.",
+        )
+      : undefined,
+  );
   const [busy, setBusy] = useState(false);
-  const [unknown, setUnknown] = useState(false);
-  const submission = useRef(new LogicalSubmission());
+  const [unknown, setUnknown] = useState(!!recovered);
+  const submission = useRef(new LogicalSubmission(recovered));
   const lock = useRef(false);
-  const original = useRef<Record<string, unknown> | null>(null);
+  const original = useRef<Record<string, unknown> | null>(
+    recovered?.payload || null,
+  );
   if (type === "transfer") return <TransferForm />;
+  if (recovery.error) return <ErrorNotice error={recovery.error} />;
   const account = accounts.find((a) => a.id === accountId);
   const currency = currencies.find((c) => c.id === currencyId);
   const position = account?.currencies.find(
@@ -316,7 +369,7 @@ export function TransactionForm({
   if (account && isCard(account) && cardsEnabled && type === "expense") return <CardPurchaseForm key={`${account.id}:${transaction?.id || "new"}`} account={account} transaction={transaction} onAccount={setAccount} onType={setType} />;
   if (account && isCard(account) && !cardsEnabled) return <Alert severity="info">Card purchases are not available yet.</Alert>;
   if (account && isCard(account) && type !== "expense") return <Stack spacing={2}><Alert severity="info">Use a card purchase or incoming payment. Card income and balance corrections require an approved correction flow.</Alert><Button onClick={() => setType("expense")}>Add purchase</Button><Button href={`/accounts/${account.id}`}>Back to card</Button></Stack>;
-  if (!available.length && !transaction)
+  if (!available.length && !initial)
     return (
       <Empty>
         Create an active account before adding a transaction.{" "}
@@ -337,16 +390,23 @@ export function TransactionForm({
             e.preventDefault();
             if (lock.current) return;
             setError(undefined);
+            const retrying = unknown && !!original.current;
+            // A retry sends the original as it was, even if the account has changed since.
             if (
-              !currency ||
-              !position ||
-              position.status !== "active" ||
-              account?.status !== "active"
+              !retrying &&
+              (!currency ||
+                !position ||
+                position.status !== "active" ||
+                account?.status !== "active")
             ) {
               setError(new Error("Choose an active account and currency."));
               return;
             }
-            if (!validAmount(amount, currency.decimal_places)) {
+            if (
+              !retrying &&
+              currency &&
+              !validAmount(amount, currency.decimal_places)
+            ) {
               setError(
                 new Error(
                   `Enter a positive amount with at most ${currency.decimal_places} decimal places.`,
@@ -381,6 +441,18 @@ export function TransactionForm({
             setBusy(true);
             try {
               const key = submission.current.begin(input);
+              if (!transaction) {
+                try {
+                  retainOperation(storageKey, { key, payload: input });
+                } catch {
+                  setError(
+                    new Error(
+                      "This browser tab could not keep a copy for a safe retry. No request was sent.",
+                    ),
+                  );
+                  return;
+                }
+              }
               await data(
                 transaction ? `transactions/${transaction.id}` : "transactions",
                 {
@@ -389,13 +461,16 @@ export function TransactionForm({
                   headers: transaction ? {} : { "Idempotency-Key": key },
                 },
               );
-              submission.current.resolved();
+              if (!transaction) sessionStorage.removeItem(storageKey);
               router.push(back);
               refresh();
+              // Last, so that a failure above still retries with the original key.
+              submission.current.resolved();
             } catch (err) {
               if (
-                err instanceof ApiError &&
-                (err.status === 0 || err.status >= 500)
+                retrying
+                  ? retryLeavesOutcomeUnknown(err)
+                  : hasUnknownOutcome(err)
               ) {
                 submission.current.uncertain();
                 setUnknown(true);
@@ -406,6 +481,7 @@ export function TransactionForm({
                 );
               } else {
                 submission.current.resolved();
+                if (!transaction) sessionStorage.removeItem(storageKey);
                 setUnknown(false);
                 setError(err);
               }
@@ -524,7 +600,7 @@ export function TransactionForm({
                 name="date"
                 label="Date and time (local)"
                 required
-                defaultValue={localDateTime(transaction?.transaction_date)}
+                defaultValue={localDateTime(initial?.transaction_date)}
                 slotProps={{ inputLabel: { shrink: true } }}
               />
               <TextField
@@ -535,14 +611,14 @@ export function TransactionForm({
                     : "Description"
                 }
                 required
-                defaultValue={transaction?.description}
+                defaultValue={initial?.description}
               />
               <TextField
                 name="notes"
                 label="Notes (optional)"
                 multiline
                 minRows={2}
-                defaultValue={transaction?.notes}
+                defaultValue={initial?.notes}
               />
             </Stack>
           </Box>

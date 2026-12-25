@@ -23,6 +23,13 @@ export function hasUnknownOutcome(error: unknown) {
   // Transport errors, 5xx, unreadable responses and unexpected exceptions do not.
   return !(error instanceof ApiError && error.code !== "idempotency_conflict" && [400, 401, 403, 404, 409, 422].includes(error.status));
 }
+/** For a retry of a request whose first outcome is unknown. */
+export function retryLeavesOutcomeUnknown(error: unknown) {
+  // The API looks up the original request before it checks anything else, so most rejections of a
+  // retry prove that nothing was saved. These stop earlier and say nothing about the original.
+  return hasUnknownOutcome(error) ||
+    (error instanceof ApiError && ([401, 403].includes(error.status) || error.code === "concurrent_change"));
+}
 export function objectPayload(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
