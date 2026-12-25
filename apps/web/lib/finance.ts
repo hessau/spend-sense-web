@@ -34,6 +34,32 @@ export function dateQuery(from: string, to: string) {
   }
   return query;
 }
+/** Income minus spending of the given rows, per currency. Exact: amounts never become floats. */
+export function netByCurrency(
+  rows: { currency_id: number; type: string; amount: string }[],
+  decimals: (currencyId: number) => number,
+) {
+  const totals = new Map<number, bigint>();
+  for (const row of rows) {
+    const [whole = "0", fraction = ""] = row.amount.split(".");
+    const minor = BigInt(whole + fraction.padEnd(decimals(row.currency_id), "0"));
+    const sign = row.type === "expense" || row.type === "transfer_out" ? -1n : 1n;
+    totals.set(
+      row.currency_id,
+      (totals.get(row.currency_id) ?? 0n) + sign * minor,
+    );
+  }
+  return [...totals].map(([currency_id, total]) => {
+    const places = decimals(currency_id);
+    const digits = (total < 0n ? -total : total)
+      .toString()
+      .padStart(places + 1, "0");
+    const value = places
+      ? `${digits.slice(0, -places)}.${digits.slice(-places)}`
+      : digits;
+    return { currency_id, net: total < 0n ? `-${value}` : value };
+  });
+}
 export function transferPath(transaction: {
   id: number;
   transfer_id: number | null;

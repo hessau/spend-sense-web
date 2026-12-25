@@ -35,6 +35,7 @@ import {
   localDateTime,
   LogicalSubmission,
   money,
+  netByCurrency,
   transferPath,
   validAmount,
   safeReturn,
@@ -237,6 +238,18 @@ export function TransactionsScreen() {
         <ResourceState error={result.error} reload={result.reload} />
       ) : (
         <>
+          {netByCurrency(
+            result.value.data,
+            (id) => currencies.find((c) => c.id === id)?.decimal_places ?? 2,
+          ).map(({ currency_id, net }) => {
+            const c = currencies.find((c) => c.id === currency_id);
+            return (
+              <Typography key={currency_id} variant="body2">
+                Net change on this page:{" "}
+                {money(net, c?.code || "XXX", c?.decimal_places ?? 2)}
+              </Typography>
+            );
+          })}
           {result.value.data.length ? (
             <TransactionCards
               rows={result.value.data}

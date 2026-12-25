@@ -3,6 +3,7 @@ import {
   dateQuery,
   LogicalSubmission,
   money,
+  netByCurrency,
   transferPath,
   validAmount,
 } from "../lib/finance";
@@ -24,6 +25,24 @@ describe("financial correctness", () => {
     const query = dateQuery("2026-11-01", "2026-11-02");
     expect(query.get("from")).toBe(new Date(2026, 10, 1).toISOString());
     expect(query.get("to")).toBe(new Date(2026, 10, 3).toISOString());
+  });
+  it("adds up a page exactly and keeps currencies apart", () => {
+    const row = (currency_id: number, type: string, amount: string) => ({ currency_id, type, amount });
+    expect(
+      netByCurrency(
+        [
+          row(1, "income", "0.1"),
+          row(1, "income", "0.2"),
+          row(1, "expense", "100"),
+          row(2, "transfer_in", "50"),
+          row(2, "transfer_out", "20"),
+        ],
+        (id) => (id === 1 ? 2 : 0),
+      ),
+    ).toEqual([
+      { currency_id: 1, net: "-99.70" },
+      { currency_id: 2, net: "30" },
+    ]);
   });
   it("resolves either movement to the same transfer", () => {
     expect(transferPath({ id: 10, transfer_id: 3 })).toBe("transfers/3");
