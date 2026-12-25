@@ -24,6 +24,12 @@ export function localDateTime(iso?: string) {
     .toISOString()
     .slice(0, 16);
 }
+/** The local calendar date some days ago, as a date input expects it. */
+export function daysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date.toISOString().slice(0, 10);
+}
 export function dateQuery(from: string, to: string) {
   const query = new URLSearchParams();
   if (from) query.set("from", new Date(`${from}T00:00:00`).toISOString());

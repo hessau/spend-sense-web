@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   dateQuery,
+  daysAgo,
   LogicalSubmission,
   money,
   transferPath,
@@ -24,6 +25,15 @@ describe("financial correctness", () => {
     const query = dateQuery("2026-11-01", "2026-11-02");
     expect(query.get("from")).toBe(new Date(2026, 10, 1).toISOString());
     expect(query.get("to")).toBe(new Date(2026, 10, 3).toISOString());
+  });
+  it("counts days back across a month end", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 10, 12) });
+    try {
+      expect(daysAgo(0)).toBe("2026-12-10");
+      expect(daysAgo(29)).toBe("2026-11-11");
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("resolves either movement to the same transfer", () => {
     expect(transferPath({ id: 10, transfer_id: 3 })).toBe("transfers/3");

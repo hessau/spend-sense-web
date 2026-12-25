@@ -32,6 +32,7 @@ import type {
 } from "../../lib/api/models";
 import {
   dateQuery,
+  daysAgo,
   localDateTime,
   LogicalSubmission,
   money,
@@ -229,6 +230,17 @@ export function TransactionsScreen() {
             options={categories}
           />
         </Box>
+        <Button
+          onClick={() => {
+            const next = new URLSearchParams(params);
+            next.set("from", daysAgo(29));
+            next.set("to", daysAgo(0));
+            next.delete("offset");
+            router.replace(`/transactions?${next}`, { scroll: false });
+          }}
+        >
+          Last 30 days
+        </Button>
         <Button onClick={() => router.replace("/transactions")}>
           Clear filters
         </Button>
