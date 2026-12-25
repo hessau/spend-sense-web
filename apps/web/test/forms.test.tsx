@@ -335,6 +335,17 @@ describe("gated loading and history", () => {
       expect.stringContaining("offset=50"),
     );
   });
+  it("goes back by the chosen number of rows", async () => {
+    mocks.params = new URLSearchParams("size=50&offset=50");
+    mocks.data.mockResolvedValue({
+      data: [],
+      pagination: { limit: 50, offset: 50, has_more: false },
+    });
+    show(<TransactionsScreen />);
+    await screen.findByText("Page 2");
+    await userEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(mocks.replace).toHaveBeenCalledWith("/transactions?size=50&offset=0");
+  });
   it("combines history filters and pagination using API parameter names", async () => {
     mocks.params = new URLSearchParams(
       "account_id=1&currency_id=2&type=expense&category_id=2&from=2026-11-01&offset=20",

@@ -262,7 +262,7 @@ export function TransactionsScreen() {
               disabled={!offset}
               onClick={() => {
                 const next = new URLSearchParams(params);
-                next.set("offset", String(Math.max(0, offset - 20)));
+                next.set("offset", String(Math.max(0, offset - size)));
                 router.replace(`/transactions?${next}`);
               }}
             >
