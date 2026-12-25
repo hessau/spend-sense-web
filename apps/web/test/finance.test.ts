@@ -3,6 +3,7 @@ import {
   dateQuery,
   LogicalSubmission,
   money,
+  reducesBalance,
   transferPath,
   validAmount,
 } from "../lib/finance";
@@ -24,6 +25,14 @@ describe("financial correctness", () => {
     const query = dateQuery("2026-11-01", "2026-11-02");
     expect(query.get("from")).toBe(new Date(2026, 10, 1).toISOString());
     expect(query.get("to")).toBe(new Date(2026, 10, 3).toISOString());
+  });
+  it("knows which movements take money out", () => {
+    for (const type of ["expense", "transfer_out"])
+      expect(reducesBalance({ type })).toBe(true);
+    for (const type of ["income", "transfer_in"])
+      expect(reducesBalance({ type })).toBe(false);
+    expect(reducesBalance({ type: "adjustment", adjustment_direction: "decrease" })).toBe(true);
+    expect(reducesBalance({ type: "adjustment", adjustment_direction: "increase" })).toBe(false);
   });
   it("resolves either movement to the same transfer", () => {
     expect(transferPath({ id: 10, transfer_id: 3 })).toBe("transfers/3");

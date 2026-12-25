@@ -35,6 +35,7 @@ import {
   localDateTime,
   LogicalSubmission,
   money,
+  reducesBalance,
   transferPath,
   validAmount,
   safeReturn,
@@ -69,10 +70,7 @@ export function TransactionCards({
         const position = accounts
           .find((a) => a.id === t.account_id)
           ?.currencies.find((c) => c.currency_id === t.currency_id);
-        const decrease =
-          t.type === "expense" ||
-          t.type === "transfer_out" ||
-          t.adjustment_direction === "decrease";
+        const decrease = reducesBalance(t);
         return (
           <Panel key={t.id}>
             <Stack

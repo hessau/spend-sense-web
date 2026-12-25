@@ -34,6 +34,17 @@ export function dateQuery(from: string, to: string) {
   }
   return query;
 }
+/** Whether a movement takes money out of its account. */
+export function reducesBalance(transaction: {
+  type: string;
+  adjustment_direction?: string | null;
+}) {
+  return (
+    transaction.type === "expense" ||
+    transaction.type === "transfer_out" ||
+    transaction.adjustment_direction === "decrease"
+  );
+}
 export function transferPath(transaction: {
   id: number;
   transfer_id: number | null;
