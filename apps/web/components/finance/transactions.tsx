@@ -233,7 +233,7 @@ export function TransactionsScreen() {
             options={categories}
           />
           <Select
-            label="Rows per page"
+            label="Rows on each page"
             value={String(size)}
             onChange={(v) => filter("size", v)}
             options={pageSizes.map((n) => ({ id: String(n), name: String(n) }))}
