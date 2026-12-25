@@ -383,3 +383,137 @@ describe("gated loading and history", () => {
     expect(screen.getByText(/-MXN/)).toBeInTheDocument();
   });
 });
+
+describe("a transfer whose response was lost", () => {
+  const storageKey = "spendsense:transfer:1:new";
+  beforeEach(() => {
+    // Clearing keeps unused one-time answers, which would leak into the next test.
+    mocks.data.mockReset();
+    mocks.push.mockReset();
+  });
+  const lost = () => new ApiError(0, { message: "lost" });
+  const sent = () =>
+    mocks.data.mock.calls.map((call) => ({
+      key: call[1].headers["Idempotency-Key"],
+      json: call[1].json,
+    }));
+  const click = async (name: string) =>
+    userEvent.click(await screen.findByRole("button", { name }));
+  async function confirmTransfer() {
+    const view = show(<TransferForm />);
+    await userEvent.type(await screen.findByLabelText(/Source amount/), "20");
+    await click("Review transfer");
+    await click("Confirm transfer");
+    return view;
+  }
+
+  it.each([
+    ["the session expired", new ApiError(401, { message: "Sign in again" })],
+    ["access was refused", new ApiError(403, { code: "forbidden", message: "Forbidden" })],
+    ["too many requests were sent", new ApiError(429, { message: "Slow down" })],
+    ["another change got in the way", new ApiError(409, { code: "concurrent_change", message: "Retry" })],
+    ["the key is in dispute", new ApiError(409, { code: "idempotency_conflict", message: "Conflict" })],
+  ])("keeps the original when a retry fails because %s", async (_, failure) => {
+    mocks.data
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ id: 8 });
+    const before = await confirmTransfer();
+    await click("Retry original transfer");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    before.unmount();
+
+    show(<TransferForm />);
+    await click("Retry original transfer");
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledTimes(1));
+    expect(sent()[1]).toEqual(sent()[0]);
+    expect(sent()[2]).toEqual(sent()[0]);
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("unlocks when the retry proves that nothing was saved", async () => {
+    mocks.data
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(
+        new ApiError(409, { code: "account_closed", message: "This account is closed." }),
+      );
+    await confirmTransfer();
+    await click("Retry original transfer");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled(),
+    );
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("forgets a first attempt that was clearly refused", async () => {
+    mocks.data.mockRejectedValueOnce(new ApiError(401, { message: "Sign in again" }));
+    await confirmTransfer();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled(),
+    );
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("keeps the key when the page fails right after saving", async () => {
+    mocks.data.mockResolvedValue({ id: 8 });
+    mocks.push.mockImplementationOnce(() => {
+      throw new Error("navigation failed");
+    });
+    const before = await confirmTransfer();
+    await screen.findByRole("button", { name: "Retry original transfer" });
+    before.unmount();
+    show(<TransferForm />);
+    await click("Retry original transfer");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(sent()[1]).toEqual(sent()[0]);
+  });
+
+  it("unlocks an edit when its retry is refused, since repeating an edit is harmless", async () => {
+    const transfer = {
+      id: 5,
+      source_account_id: 1,
+      source_currency_id: 1,
+      source_amount: "20",
+      destination_account_id: 2,
+      destination_currency_id: 1,
+      destination_amount: "20",
+      exchange_rate: "1",
+      transfer_date: "2026-11-12T16:00:00Z",
+      description: null,
+      notes: null,
+    };
+    mocks.data
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(new ApiError(409, { code: "concurrent_change", message: "Retry" }));
+    show(<TransferForm transfer={transfer as never} />);
+    await click("Review transfer");
+    await click("Confirm transfer");
+    await click("Retry original transfer");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled(),
+    );
+    expect(mocks.data).toHaveBeenLastCalledWith("transfers/5", expect.objectContaining({ method: "PATCH" }));
+    expect(sessionStorage.getItem("spendsense:transfer:1:5")).toBeNull();
+  });
+
+  it("sends nothing when the browser cannot keep the original", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    try {
+      await confirmTransfer();
+      expect((await screen.findAllByText(/No request was sent/)).length).toBeGreaterThan(0);
+      expect(mocks.data).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("does not offer a new transfer when the kept original cannot be read", async () => {
+    sessionStorage.setItem(storageKey, "{}");
+    show(<TransferForm />);
+    expect(await screen.findByText(/Stored operation could not be read/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Source amount/)).not.toBeInTheDocument();
+  });
+});

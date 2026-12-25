@@ -74,7 +74,7 @@ If part 3 or 4 grows past the limit, split transfers into their own part.
 - The new tests were checked by breaking the screen in eleven ways. A second agent found three of those slipping through the first version. Each break now makes a test fail.
 - Tests now run in the Mexico City time zone. GitHub runs in UTC, where a missing time zone offset went unnoticed.
 - **Possible double recording, fixed for transactions (December 24, 2026).** If a response was lost and the retry was refused because the session had expired, the form forgot the original request, so saving again could record it twice. A new transaction now stays in the browser tab until its outcome is known. This was done in its own PR, before moving the code.
-- **Transfers still have a smaller version of the same problem.** They keep the original in the tab, but delete it when a retry is refused with a 401 or 403. An earlier note here said transfers were safe; that was wrong.
+- **The same problem in transfers, fixed (December 24, 2026).** They kept the original in the tab, but deleted it when a retry was refused with a 401 or 403. They now follow the same rule as transactions. This was also its own PR.
 
 ## Decision Log
 

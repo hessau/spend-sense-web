@@ -5,7 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { data } from "../../lib/api/browser";
-import { ApiError } from "../../lib/api/client";
+import {
+  hasUnknownOutcome,
+  objectPayload,
+  readOperation,
+  retainOperation,
+  retryLeavesOutcomeUnknown,
+  type PendingOperation,
+} from "../../lib/financial-operations";
 import type { CreateTransfer, TransferResponse } from "../../lib/api/models";
 import {
   localDateTime,
@@ -25,14 +32,18 @@ import {
   useResource,
 } from "./shared";
 
-type Recovery = { key: string; payload: CreateTransfer };
+type Recovery = PendingOperation<CreateTransfer>;
 export function TransferForm({ transfer }: { transfer?: TransferResponse }) {
   const { userId } = useFinance();
   const storageKey = `spendsense:transfer:${userId}:${transfer?.id || "new"}`;
-  const recovery = useResource(async () => {
-    const raw = sessionStorage.getItem(storageKey);
-    return { pending: raw ? (JSON.parse(raw) as Recovery) : undefined };
-  }, [storageKey]);
+  const recovery = useResource(
+    async () => ({
+      pending: readOperation(storageKey, (value): value is CreateTransfer =>
+        objectPayload(value),
+      ),
+    }),
+    [storageKey],
+  );
   if (!recovery.value)
     return <ResourceState error={recovery.error} reload={recovery.reload} />;
   return (
@@ -118,18 +129,33 @@ function TransferEditor({
     setError(undefined);
     try {
       const key = logical.current.begin(payload);
-      sessionStorage.setItem(storageKey, JSON.stringify({ key, payload }));
+      try {
+        retainOperation(storageKey, { key, payload });
+      } catch {
+        setError(
+          new Error(
+            "This browser tab could not keep a copy for a safe retry. No request was sent.",
+          ),
+        );
+        return;
+      }
       await data(transfer ? `transfers/${transfer.id}` : "transfers", {
         method: transfer ? "PATCH" : "POST",
         json: payload,
         headers: transfer ? {} : { "Idempotency-Key": key },
       });
-      logical.current.resolved();
-      sessionStorage.removeItem(storageKey);
       router.push(back);
       refresh();
+      // Last, so that a failure above still retries with the original key.
+      sessionStorage.removeItem(storageKey);
+      logical.current.resolved();
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 0 || err.status >= 500)) {
+      // Repeating an edit cannot record anything twice, so only a new transfer needs the retry rule.
+      if (
+        unknown && !transfer
+          ? retryLeavesOutcomeUnknown(err)
+          : hasUnknownOutcome(err)
+      ) {
         logical.current.uncertain();
         setUnknown(true);
         setError(

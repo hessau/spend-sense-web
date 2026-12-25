@@ -461,14 +461,15 @@ export function TransactionForm({
                   headers: transaction ? {} : { "Idempotency-Key": key },
                 },
               );
-              if (!transaction) sessionStorage.removeItem(storageKey);
               router.push(back);
               refresh();
               // Last, so that a failure above still retries with the original key.
+              if (!transaction) sessionStorage.removeItem(storageKey);
               submission.current.resolved();
             } catch (err) {
+              // Repeating an edit cannot record anything twice, so only a new one needs the retry rule.
               if (
-                retrying
+                retrying && !transaction
                   ? retryLeavesOutcomeUnknown(err)
                   : hasUnknownOutcome(err)
               ) {
