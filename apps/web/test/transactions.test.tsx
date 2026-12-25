@@ -75,6 +75,7 @@ afterEach(cleanup);
 beforeEach(() => {
   for (const mock of [mocks.data, mocks.request, mocks.push, mocks.refresh]) mock.mockReset();
   mocks.params = new URLSearchParams();
+  sessionStorage.clear();
 });
 
 describe("transaction details", () => {
@@ -224,5 +225,116 @@ describe("saving a new transaction", () => {
     const keys = mocks.data.mock.calls.map((call) => call[1].headers["Idempotency-Key"]);
     expect(keys[0]).not.toBe(keys[1]);
     expect(mocks.data.mock.calls[1]![1].json.amount).toBe("70");
+  });
+});
+
+describe("a new transaction whose response was lost", () => {
+  const sent = () => mocks.data.mock.calls.map((call) => ({ key: call[1].headers["Idempotency-Key"], json: call[1].json }));
+  const retry = () => click("Retry original request");
+  async function loseResponse() {
+    mocks.data.mockRejectedValueOnce(lost());
+    const view = show(<TransactionForm />);
+    await fillExpense();
+    await click("Save transaction");
+    await screen.findByRole("button", { name: "Retry original request" });
+    return view;
+  }
+
+  it.each([
+    ["the session expired", new ApiError(401, { message: "Sign in again" })],
+    ["access was refused", new ApiError(403, { code: "forbidden", message: "Forbidden" })],
+    ["too many requests were sent", new ApiError(429, { message: "Slow down" })],
+    ["the key is in dispute", new ApiError(409, { code: "idempotency_conflict", message: "Conflict" })],
+  ])("keeps the original when a retry fails because %s", async (_, failure) => {
+    await loseResponse();
+    mocks.data.mockRejectedValueOnce(failure).mockResolvedValueOnce({ id: 8 });
+    await retry();
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText(/Amount/)).toBeDisabled();
+    await retry();
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/transactions"));
+    expect(sent()[1]).toEqual(sent()[0]);
+    expect(sent()[2]).toEqual(sent()[0]);
+  });
+
+  it("keeps the original through signing in again, and forgets it once saved", async () => {
+    const before = await loseResponse();
+    mocks.data.mockRejectedValueOnce(new ApiError(401, { message: "Sign in again" })).mockResolvedValueOnce({ id: 8 });
+    await retry();
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    before.unmount();
+
+    const after = show(<TransactionForm />);
+    expect(screen.getByLabelText(/Amount/)).toHaveValue("80.25");
+    expect(screen.getByLabelText(/Description/)).toHaveValue("Lunch");
+    expect(screen.getByLabelText(/Amount/)).toBeDisabled();
+    await retry();
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/transactions"));
+    expect(sent()[2]).toEqual(sent()[0]);
+    after.unmount();
+
+    show(<TransactionForm />);
+    expect(screen.getByLabelText(/Amount/)).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save transaction" })).toBeEnabled();
+  });
+
+  it("unlocks when the retry proves that nothing was saved", async () => {
+    await loseResponse();
+    mocks.data.mockRejectedValueOnce(new ApiError(409, { code: "account_closed", message: "This account is closed." }));
+    await retry();
+    expect((await screen.findAllByText(/This account is closed/)).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText(/Amount/)).toBeEnabled();
+    cleanup();
+    show(<TransactionForm />);
+    expect(screen.getByLabelText(/Amount/)).toHaveValue("");
+  });
+
+  it("does not get in the way of a transfer or of editing another transaction", async () => {
+    (await loseResponse()).unmount();
+    const edit = show(<TransactionForm transaction={expense as never} />);
+    expect(screen.getByLabelText(/Amount/)).toHaveValue("125.50");
+    expect(screen.getByRole("button", { name: "Save transaction" })).toBeEnabled();
+    edit.unmount();
+    mocks.params = new URLSearchParams("type=transfer");
+    show(<TransactionForm />);
+    expect(await screen.findByRole("button", { name: "Review transfer" })).toBeInTheDocument();
+  });
+
+  it("keeps the key when the page fails right after saving", async () => {
+    mocks.data.mockResolvedValue({ id: 8 });
+    mocks.push.mockImplementationOnce(() => { throw new Error("navigation failed"); });
+    show(<TransactionForm />);
+    await fillExpense();
+    await click("Save transaction");
+    await userEvent.click(await screen.findByRole("button", { name: "Retry original request" }));
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(sent()[1]).toEqual(sent()[0]);
+  });
+
+  it("can still retry when the account is no longer available", async () => {
+    const pending = { key: "original-key", payload: { ...expense, account_id: 99 } };
+    sessionStorage.setItem("spendsense:operation:1:transaction:new", JSON.stringify(pending));
+    mocks.data.mockResolvedValueOnce({ id: 8 });
+    show(<TransactionForm />);
+    await retry();
+    await waitFor(() => expect(sent()).toEqual([{ key: "original-key", json: pending.payload }]));
+  });
+
+  it("does not offer a new transaction when the kept original cannot be read", () => {
+    sessionStorage.setItem("spendsense:operation:1:transaction:new", "{}");
+    show(<TransactionForm />);
+    expect(screen.getByText(/Stored operation could not be read/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save transaction" })).not.toBeInTheDocument();
+  });
+
+  it("sends nothing when the browser cannot keep the original", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    try {
+      show(<TransactionForm />);
+      await fillExpense();
+      await click("Save transaction");
+      expect((await screen.findAllByText(/No request was sent/)).length).toBeGreaterThan(0);
+      expect(mocks.data).not.toHaveBeenCalled();
+    } finally { setItem.mockRestore(); }
   });
 });

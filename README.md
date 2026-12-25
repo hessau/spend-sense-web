@@ -50,7 +50,7 @@ The login page explains missing configuration. Finance routes require a session.
 - `/transfers/new`: same/cross-currency transfer review, exact amounts and rate, duplicate-submit protection and unknown-outcome recovery.
 - `/settings`: read-only completed profile.
 
-Transfers retain the original payload and idempotency key in **tab-scoped session storage**, namespaced by local user and operation. Lost responses leave the operation locked for retry, including after reopening the form in the same tab. Successful requests and confirmed rejections remove recovery data. Closing the tab clears browser session storage; resolve an unknown outcome before closing it. Recovery data contains transfer details, never access tokens.
+Transfers and new transactions retain the original payload and idempotency key in **tab-scoped session storage**, namespaced by local user and operation. Lost responses leave the operation locked for retry, including after reopening the form in the same tab. Successful requests and confirmed rejections remove recovery data. Closing the tab clears browser session storage; resolve an unknown outcome before closing it. Recovery data contains the transfer or transaction details, never access tokens.
 
 Date controls use local calendar days and submit UTC instants with an inclusive start and exclusive next-day end. Dashboard balances are current; period filters affect activity summaries. Money input accepts plain decimal strings and validates the configured currency precision.
 
