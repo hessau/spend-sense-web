@@ -492,7 +492,7 @@ describe("a transfer whose response was lost", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled(),
     );
-    expect(mocks.data.mock.calls[1][0]).toBe("transfers/5");
+    expect(mocks.data).toHaveBeenLastCalledWith("transfers/5", expect.objectContaining({ method: "PATCH" }));
     expect(sessionStorage.getItem("spendsense:transfer:1:5")).toBeNull();
   });
 
