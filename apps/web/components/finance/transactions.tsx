@@ -128,16 +128,20 @@ export function TransactionCards({
     </Stack>
   );
 }
+const pageSizes = [20, 50, 100];
 export function TransactionsScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const { accounts, currencies, categories } = useFinance();
   const account = params.get("account_id") || "";
   const offset = Math.max(0, Number(params.get("offset")) || 0);
+  const size = pageSizes.includes(Number(params.get("size")))
+    ? Number(params.get("size"))
+    : 20;
   const query = dateQuery(params.get("from") || "", params.get("to") || "");
   for (const key of ["account_id", "currency_id", "category_id", "type"])
     if (params.get(key)) query.set(key, params.get(key)!);
-  query.set("limit", "20");
+  query.set("limit", String(size));
   query.set("offset", String(offset));
   query.set("sort", "date_desc");
   const result = useResource(
@@ -228,6 +232,12 @@ export function TransactionsScreen() {
             onChange={(v) => filter("category_id", v)}
             options={categories}
           />
+          <Select
+            label="Rows per page"
+            value={String(size)}
+            onChange={(v) => filter("size", v)}
+            options={pageSizes.map((n) => ({ id: String(n), name: String(n) }))}
+          />
         </Box>
         <Button onClick={() => router.replace("/transactions")}>
           Clear filters
@@ -258,12 +268,12 @@ export function TransactionsScreen() {
             >
               Previous
             </Button>
-            <Typography>Page {Math.floor(offset / 20) + 1}</Typography>
+            <Typography>Page {Math.floor(offset / size) + 1}</Typography>
             <Button
               disabled={!result.value.pagination.has_more}
               onClick={() => {
                 const next = new URLSearchParams(params);
-                next.set("offset", String(offset + 20));
+                next.set("offset", String(offset + size));
                 router.replace(`/transactions?${next}`);
               }}
             >
