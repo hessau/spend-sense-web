@@ -385,7 +385,7 @@ describe("gated loading and history", () => {
 });
 
 describe("a transfer whose response was lost", () => {
-  const storageKey = "spendsense:transfer:1:new";
+  const storageKey = "spendsense:operation:1:transfer:new";
   beforeEach(() => {
     // Clearing keeps unused one-time answers, which would leak into the next test.
     mocks.data.mockReset();
@@ -493,7 +493,7 @@ describe("a transfer whose response was lost", () => {
       expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled(),
     );
     expect(mocks.data).toHaveBeenLastCalledWith("transfers/5", expect.objectContaining({ method: "PATCH" }));
-    expect(sessionStorage.getItem("spendsense:transfer:1:5")).toBeNull();
+    expect(sessionStorage.getItem("spendsense:operation:1:transfer:edit")).toBeNull();
   });
 
   it("sends nothing when the browser cannot keep the original", async () => {

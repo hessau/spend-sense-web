@@ -8,6 +8,7 @@ import { data } from "../../lib/api/browser";
 import {
   hasUnknownOutcome,
   objectPayload,
+  operationStorageKey,
   readOperation,
   retainOperation,
   retryLeavesOutcomeUnknown,
@@ -35,7 +36,10 @@ import {
 type Recovery = PendingOperation<CreateTransfer>;
 export function TransferForm({ transfer }: { transfer?: TransferResponse }) {
   const { userId } = useFinance();
-  const storageKey = `spendsense:transfer:${userId}:${transfer?.id || "new"}`;
+  const storageKey = operationStorageKey(
+    userId,
+    transfer ? "transfer:edit" : "transfer:new",
+  );
   const recovery = useResource(
     async () => ({
       pending: readOperation(storageKey, (value): value is CreateTransfer =>
