@@ -321,6 +321,20 @@ describe("gated loading and history", () => {
       screen.queryByRole("button", { name: "Complete profile" }),
     ).not.toBeInTheDocument();
   });
+  it("asks for the chosen number of rows and moves on by that many", async () => {
+    mocks.params = new URLSearchParams("size=50");
+    mocks.data.mockResolvedValue({
+      data: [],
+      pagination: { limit: 50, offset: 0, has_more: true },
+    });
+    show(<TransactionsScreen />);
+    await screen.findByText("Page 1");
+    expect(mocks.data.mock.calls[0]![0]).toContain("limit=50");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(mocks.replace).toHaveBeenCalledWith(
+      expect.stringContaining("offset=50"),
+    );
+  });
   it("combines history filters and pagination using API parameter names", async () => {
     mocks.params = new URLSearchParams(
       "account_id=1&currency_id=2&type=expense&category_id=2&from=2026-11-01&offset=20",
