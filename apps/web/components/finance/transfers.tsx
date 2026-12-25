@@ -144,13 +144,18 @@ function TransferEditor({
         json: payload,
         headers: transfer ? {} : { "Idempotency-Key": key },
       });
-      sessionStorage.removeItem(storageKey);
       router.push(back);
       refresh();
       // Last, so that a failure above still retries with the original key.
+      sessionStorage.removeItem(storageKey);
       logical.current.resolved();
     } catch (err) {
-      if (unknown ? retryLeavesOutcomeUnknown(err) : hasUnknownOutcome(err)) {
+      // Repeating an edit cannot record anything twice, so only a new transfer needs the retry rule.
+      if (
+        unknown && !transfer
+          ? retryLeavesOutcomeUnknown(err)
+          : hasUnknownOutcome(err)
+      ) {
         logical.current.uncertain();
         setUnknown(true);
         setError(

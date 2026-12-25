@@ -304,12 +304,26 @@ describe("a new transaction whose response was lost", () => {
   it("keeps the key when the page fails right after saving", async () => {
     mocks.data.mockResolvedValue({ id: 8 });
     mocks.push.mockImplementationOnce(() => { throw new Error("navigation failed"); });
-    show(<TransactionForm />);
+    const before = show(<TransactionForm />);
     await fillExpense();
+    await click("Save transaction");
+    await screen.findByRole("button", { name: "Retry original request" });
+    before.unmount();
+    show(<TransactionForm />);
+    await retry();
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(sent()[1]).toEqual(sent()[0]);
+  });
+
+  it("unlocks an edit when its retry is refused, since repeating an edit is harmless", async () => {
+    mocks.data
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(new ApiError(409, { code: "concurrent_change", message: "Retry" }));
+    show(<TransactionForm transaction={expense as never} />);
     await click("Save transaction");
     await userEvent.click(await screen.findByRole("button", { name: "Retry original request" }));
     await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
-    expect(sent()[1]).toEqual(sent()[0]);
+    await waitFor(() => expect(screen.getByLabelText(/Amount/)).toBeEnabled());
   });
 
   it("can still retry when the account is no longer available", async () => {

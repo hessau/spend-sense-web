@@ -459,10 +459,41 @@ describe("a transfer whose response was lost", () => {
     mocks.push.mockImplementationOnce(() => {
       throw new Error("navigation failed");
     });
-    await confirmTransfer();
+    const before = await confirmTransfer();
+    await screen.findByRole("button", { name: "Retry original transfer" });
+    before.unmount();
+    show(<TransferForm />);
     await click("Retry original transfer");
     await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
     expect(sent()[1]).toEqual(sent()[0]);
+  });
+
+  it("unlocks an edit when its retry is refused, since repeating an edit is harmless", async () => {
+    const transfer = {
+      id: 5,
+      source_account_id: 1,
+      source_currency_id: 1,
+      source_amount: "20",
+      destination_account_id: 2,
+      destination_currency_id: 1,
+      destination_amount: "20",
+      exchange_rate: "1",
+      transfer_date: "2026-11-12T16:00:00Z",
+      description: null,
+      notes: null,
+    };
+    mocks.data
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(new ApiError(409, { code: "concurrent_change", message: "Retry" }));
+    show(<TransferForm transfer={transfer as never} />);
+    await click("Review transfer");
+    await click("Confirm transfer");
+    await click("Retry original transfer");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change details" })).toBeEnabled(),
+    );
+    expect(mocks.data.mock.calls[1][0]).toBe("transfers/5");
+    expect(sessionStorage.getItem("spendsense:transfer:1:5")).toBeNull();
   });
 
   it("sends nothing when the browser cannot keep the original", async () => {
