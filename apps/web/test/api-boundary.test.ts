@@ -57,6 +57,26 @@ describe("server authentication boundary", () => {
     expect(response.status).toBe(404);
     expect(auth.getAccessToken).not.toHaveBeenCalled();
   });
+  it("sends the same request once more when the connection drops", async () => {
+    auth.getSession.mockResolvedValue({ user: { sub: "user" } });
+    auth.getAccessToken.mockResolvedValue({ token: "server-only-token" });
+    const upstream = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(Response.json({ data: { id: 1 } }, { status: 201 }));
+    vi.stubGlobal("fetch", upstream);
+    const result = await POST(
+      new Request("http://localhost/api/backend/transactions", {
+        method: "POST",
+        headers: { origin: "http://localhost", "Idempotency-Key": "original" },
+        body: "{}",
+      }),
+      context("transactions"),
+    );
+    expect(result.status).toBe(201);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(upstream.mock.calls[1]![1].headers.get("Idempotency-Key")).toBe("original");
+  });
   it("rejects requests without a user session", async () => {
     auth.getSession.mockResolvedValue(null);
     const result = await GET(

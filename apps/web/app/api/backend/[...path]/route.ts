@@ -46,14 +46,17 @@ async function handler(
     if (key) upstreamHeaders.set("Idempotency-Key", key);
     const body = request.method === "GET" ? undefined : await request.text();
     if (body) upstreamHeaders.set("Content-Type", "application/json");
-    const response = await fetch(target, {
-      method: request.method,
-      headers: upstreamHeaders,
-      body: body || undefined,
-      cache: "no-store",
-      signal: AbortSignal.timeout(30000),
-      redirect: "error",
-    });
+    const send = () =>
+      fetch(target, {
+        method: request.method,
+        headers: upstreamHeaders,
+        body: body || undefined,
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+        redirect: "error",
+      });
+    // Creating sends an Idempotency-Key and other writes set absolute values, so sending again is safe.
+    const response = await send().catch(send);
     const resultHeaders = new Headers(headers);
     resultHeaders.set(
       "Content-Type",
