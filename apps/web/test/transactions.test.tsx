@@ -244,6 +244,7 @@ describe("a new transaction whose response was lost", () => {
     ["the session expired", new ApiError(401, { message: "Sign in again" })],
     ["access was refused", new ApiError(403, { code: "forbidden", message: "Forbidden" })],
     ["too many requests were sent", new ApiError(429, { message: "Slow down" })],
+    ["another change got in the way", new ApiError(409, { code: "concurrent_change", message: "Retry the request" })],
     ["the key is in dispute", new ApiError(409, { code: "idempotency_conflict", message: "Conflict" })],
   ])("keeps the original when a retry fails because %s", async (_, failure) => {
     await loseResponse();
