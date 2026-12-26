@@ -1,7 +1,6 @@
-import { validDueRule } from "./dates";
 import { data, request } from "../api/browser";
 import type { AccountResponse, Currency, TransferResponse } from "../api/models";
-import type { CardSettings, EligiblePayment, Page, PaymentAllocation, PaymentPreview, StatementItem } from "./models";
+import type { CardSettings, DueRule, EligiblePayment, Page, PaymentAllocation, PaymentPreview, SchedulePreview, StatementItem } from "./models";
 import type { WireCardSummary, WireStatement, WireItem, WireAllocation, WirePlan, WirePreview, RegularPreviewInput, FinancedPreviewInput } from "./wire";
 import { amount, moneyContext, owned, plan, preview, statement, summary } from "./normalize";
 
@@ -16,7 +15,19 @@ async function currencies(context?: { account_id: number; currency_id: number; c
   if (!historical) throw new Error("The card currency metadata is unavailable.");
   return [...refs, { id: historical.currency_id, code: historical.code, name: historical.name, decimal_places: historical.decimal_places }];
 }
+// Checks the shape only. Which days are allowed is the API's rule.
+function isDueRule(value: unknown): value is DueRule {
+  if (!value || typeof value !== "object") return false;
+  const rule = value as Record<string, unknown>;
+  return rule.type === "days_after_close" ? Number.isInteger(rule.days)
+    : rule.type === "day_of_month" && Number.isInteger(rule.day) && (rule.month_offset === 0 || rule.month_offset === 1);
+}
 export const cardApi = {
+  schedulePreview: async (closingDate: string, dueRule: DueRule): Promise<SchedulePreview> => {
+    const value = await data<SchedulePreview>("billing-schedule-preview", { method: "POST", json: { closing_date: closingDate, due_rule: dueRule } });
+    if (!Number.isInteger(value?.closing_day) || !isDueRule(value.due_rule) || !value.cycles?.length || value.cycles[0]!.closing_date !== closingDate) throw new Error("The payment dates are unavailable.");
+    return value;
+  },
   summary: async (account: string | number) => {
     const value = owned(await data<WireCardSummary>(`accounts/${account}/credit-card-summary`), account);
     return summary(value, account, await currencies(value));
@@ -24,7 +35,7 @@ export const cardApi = {
   settings: async (account: string | number): Promise<CardSettings> => {
     const value = await data<CardSettings>(`accounts/${account}/credit-card-settings`);
     const rule = value.due_rule === undefined ? { type: "days_after_close", days: value.due_days_after_close } : value.due_rule;
-    if (!validDueRule(rule, value.closing_day) || (rule.type === "day_of_month" && value.due_days_after_close !== null) || (rule.type === "days_after_close" && value.due_days_after_close !== rule.days)) throw new Error("The card billing rule is invalid. Refresh the card information.");
+    if (!Number.isInteger(value.closing_day) || !isDueRule(rule) || (rule.type === "day_of_month" && value.due_days_after_close !== null) || (rule.type === "days_after_close" && value.due_days_after_close !== rule.days)) throw new Error("The card billing rule is invalid. Refresh the card information.");
     return { ...value, due_rule: rule };
   },
   statements: async (account: string | number, query: string) => {

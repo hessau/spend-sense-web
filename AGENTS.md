@@ -56,7 +56,7 @@ When you carry out an agreed plan with several steps by yourself:
 
 ## Code rules
 
-- Business rules belong to the API. Show what it calculates instead of calculating it again. Some older code still repeats rules, such as `apps/web/lib/credit-cards/dates.ts`.
+- Business rules belong to the API. Show what it calculates instead of calculating it again. For example, the card forms ask it for the closing and due dates.
 - Do not add a new copy of a rule. If you find one, report it.
 - Reuse the shared components and design tokens before creating new ones.
 - Do not add an abstraction before it is needed.

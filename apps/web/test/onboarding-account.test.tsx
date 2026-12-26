@@ -5,9 +5,9 @@ import { SpendSenseProvider } from "@spendsense/financial-components";
 import { OnboardingAccountForm } from "../components/finance/onboarding-account";
 import { ApiError } from "../lib/api/client";
 
-const mocks = vi.hoisted(() => ({ timezones: vi.fn(), data: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
+const mocks = vi.hoisted(() => ({ timezones: vi.fn(), schedule: vi.fn(), data: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("../lib/api/browser", () => ({ data: (path: string, ...args: unknown[]) => path === "timezones" ? mocks.timezones() : mocks.data(path, ...args) }));
+vi.mock("../lib/api/browser", () => ({ data: (path: string, ...args: unknown[]) => path === "timezones" ? mocks.timezones() : path === "billing-schedule-preview" ? mocks.schedule(...args) : mocks.data(path, ...args) }));
 vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
   userId: 1, cardsEnabled: true, refresh: mocks.refresh,
   currencies: [{ id: 1, code: "MXN", name: "Peso", decimal_places: 2 }, { id: 2, code: "USD", name: "Dollar", decimal_places: 2 }],
@@ -16,8 +16,13 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 beforeEach(() => { mocks.timezones.mockResolvedValue([
   { id: "America/Mexico_City", name: "Mexico City", country_code: "MX" },
   { id: "America/New_York", name: "New York", country_code: "US" },
-]); vi.clearAllMocks(); sessionStorage.clear(); mocks.data.mockResolvedValue({ id: 4 }); });
+]); vi.clearAllMocks(); sessionStorage.clear(); mocks.schedule.mockImplementation(schedule); mocks.data.mockResolvedValue({ id: 4 }); });
 afterEach(cleanup);
+// Both rules used here, 15 days after November 20 and day 5 of the next month, give December 5.
+function schedule({ json }: { json: { closing_date: string; due_rule: { type: string } } }) {
+  const year = json.closing_date.slice(0, 4);
+  return Promise.resolve({ closing_day: 20, due_rule: json.due_rule, cycles: [{ closing_date: json.closing_date, due_date: `${year}-12-05` }] });
+}
 function show() {
   render(<SpendSenseProvider locale="es-MX" currency="MXN"><OnboardingAccountForm /></SpendSenseProvider>);
 }
@@ -38,6 +43,7 @@ async function billing() {
   await pickDate("Statement closing date", "10", "20");
   fireEvent.change(screen.getByRole("spinbutton", { name: "Days after closing" }), { target: { value: "15" } });
   await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Billing timezone/ }), "America/Mexico_City");
+  expect(await screen.findByText(/Payment due: 15 calendar days after closing/)).toBeInTheDocument();
 }
 it("keeps shared details on type selection and through Back", async () => {
   show(); await details(true);
@@ -117,13 +123,27 @@ it("preserves both mode drafts and creates a fixed monthly rule", async () => {
   show(); await details(true); await next(); await billing();
   await userEvent.click(screen.getByRole("radio", {name:"Day of the month"}));
   await pickDate("Payment due date", "11", "5");
-  expect(screen.getByText(/Day 5 of the following month/)).toBeInTheDocument();
+  expect(await screen.findByText(/Day 5 of the following month/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("radio", {name:"Days after closing"}));
   expect(screen.getByRole("spinbutton",{name:"Days after closing"})).toHaveValue(15);
   await userEvent.click(screen.getByRole("radio", {name:"Day of the month"}));
   expect(screen.getByLabelText(/Payment due date/)).toHaveValue("5 de diciembre");
+  expect(await screen.findByText(/Day 5 of the following month/)).toBeInTheDocument();
   await next();
   expect(screen.getByText(/Payment due: Day 5 of the following month/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button",{name:"Create account"}));
   await waitFor(()=>expect(mocks.data).toHaveBeenCalledWith("accounts",expect.objectContaining({json:expect.objectContaining({credit_card_settings:expect.objectContaining({closing_day:20,due_rule:{type:"day_of_month",day:5,month_offset:1}})})})));
+});
+
+it("does not continue to the review while the payment dates are unknown", async () => {
+  show(); await details(true); await next(); await billing();
+  mocks.schedule.mockRejectedValue(new ApiError(0, { code: "network_error", message: "Lost response" }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Days after closing" }), { target: { value: "16" } });
+  await next();
+  expect(screen.getByText(/payment dates are still loading/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Load again" })).toBeInTheDocument();
+  await next();
+  expect(screen.getByText(/payment dates could not be loaded/)).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Review your account" })).not.toBeInTheDocument();
+  expect(mocks.data).not.toHaveBeenCalled();
 });

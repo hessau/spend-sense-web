@@ -20,6 +20,7 @@ Paths are relative to `/v1`. Ordinary results use `{ data }`; paginated results 
 | `GET accounts/{id}/credit-card-summary` | Maps `signed_balance`, `total_debt`, `card_credit`, `next_payment`, `unallocated_payment_total` to display names. Unpaid/overdue counts and totals remain authoritative and complete. |
 | `GET/PATCH accounts/{id}/credit-card-settings` | PATCH uses `{ credit_limit: string|null, expected_version }`. Calendar edits remain unsupported. PATCH has version protection, not a durable replay receipt. |
 | `POST accounts/{id}/credit-impact-preview` | `{ currency_id, amount, transaction_id? }`; no purchase date or settings version. |
+| `POST billing-schedule-preview` | `{ closing_date, due_rule }`. Returns `closing_day`, `due_rule` and three `cycles` of `closing_date` and `due_date`. An invalid rule returns 400 with a `due_rule` message to show in the form. |
 | `POST accounts/{id}/installment-preview` | `{ currency_id, amount, transaction_date, installment_count, first_billing_date?, expected_settings_version }`. `installments` is normalized into the view's schedule. |
 | `POST transactions` | Full-price expense with optional `installment_plan`; stable operation key. Response plan identity is `installment_plan.id`, not a top-level wire `installment_plan_id`. |
 | `GET accounts/{id}/installment-plans` | Paginated status/count/purchase data. List tiles do not invent detail-only progress or purchase dates. |

@@ -51,6 +51,25 @@ describe("server authentication boundary", () => {
     expect(upstream.mock.calls[0]![1].headers.has("Idempotency-Key")).toBe(false);
     expect(JSON.parse(upstream.mock.calls[0]![1].body)).toEqual(payload);
   });
+  it.each([["true", 200], ["false", 404]])("offers the billing schedule preview only while cards are enabled: %s", async (enabled, status) => {
+    vi.stubEnv("CREDIT_CARD_EXPERIENCE_ENABLED", enabled);
+    auth.getSession.mockResolvedValue({ user: { sub: "test-user" } });
+    auth.getAccessToken.mockResolvedValue({ token: "server-only-token" });
+    const upstream = vi.fn().mockResolvedValue(Response.json({ data: { closing_day: 20 } }));
+    vi.stubGlobal("fetch", upstream);
+    const payload = { closing_date: "2026-11-20", due_rule: { type: "days_after_close", days: 15 } };
+    const ask = (path: string) => POST(new Request(`http://localhost/api/backend/${path}`, {
+      method: "POST", headers: { Origin: "http://localhost" }, body: JSON.stringify(payload),
+    }), context(path));
+    expect((await ask("billing-schedule-preview")).status).toBe(status);
+    expect(upstream).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+    if (status === 200) {
+      expect(upstream.mock.calls[0]![0].toString()).toBe("http://backend.test/v1/billing-schedule-preview");
+      expect(upstream.mock.calls[0]![1].headers.get("Authorization")).toBe("Bearer server-only-token");
+      expect(JSON.parse(upstream.mock.calls[0]![1].body)).toEqual(payload);
+    }
+    expect((await ask("billing-schedule-preview/other")).status).toBe(404);
+  });
   it("rejects the removed standalone installment-schedule route", async () => {
     vi.stubEnv("CREDIT_CARD_EXPERIENCE_ENABLED", "true");
     const response = await GET(new Request("http://localhost/api/backend/installment-plans/51/installments"), context("installment-plans/51/installments"));

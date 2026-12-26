@@ -8,7 +8,8 @@ import type { TimezoneOption } from "../../../lib/api/models";
 import type { AccountResponse, AccountType } from "../../../lib/api/models";
 import { cardApi } from "../../../lib/credit-cards/api";
 import { BillingDateFields } from "./billing-date-fields";
-import { billingRuleLabel, dueRuleFromDraft, emptyBillingRule } from "../../../lib/credit-cards/dates";
+import { missingScheduleMessage, useBillingSchedule } from "./billing-schedule";
+import { billingRuleLabel, emptyBillingRule } from "../../../lib/credit-cards/dates";
 import { validAmount } from "../../../lib/finance";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
@@ -23,6 +24,7 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
   const [timezoneOptions, setTimezoneOptions] = useState<TimezoneOption[]>();
   const [timezoneDefaultAttempted, setTimezoneDefaultAttempted] = useState(false);
   const [dueDraft, setDueDraft] = useState({ ...emptyBillingRule });
+  const billing = useBillingSchedule(closingDate, dueDraft);
   const [currencyId, setCurrencyId] = useState(currencies[0]?.id || 0);
   const [error, setError] = useState<unknown>();
   const currency = currencies.find((c) => c.id === currencyId);
@@ -43,9 +45,9 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
       if (operation.locked) return;
       const fields = new FormData(event.currentTarget);
       const limit = String(fields.get("limit") || "").trim();
-      const rule = dueRuleFromDraft(closingDate, dueDraft);
-      const schedule = rule ? { closing_day: Number(closingDate.slice(-2)), due_rule: rule } : undefined;
-      if (!schedule || !currency || (limit && !validAmount(limit, currency.decimal_places)) || !timezoneOptions?.some((option) => option.id === timezone)) {
+      const missing = missingScheduleMessage(billing);
+      if (missing) { setError(new Error(missing)); return; }
+      if (!billing.preview || !currency || (limit && !validAmount(limit, currency.decimal_places)) || !timezoneOptions?.some((option) => option.id === timezone)) {
         setError(new Error("Choose a closing date and a valid payment due rule, a currency, a valid billing timezone and a positive limit with the currency’s precision, or leave the limit empty."));
         return;
       }
@@ -57,7 +59,8 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
         currencies: [{ currency_id: currencyId, is_primary: true, opening_balance: "0" }],
         credit_card_settings: {
           credit_limit: limit || null,
-          ...schedule,
+          closing_day: billing.preview.closing_day,
+          due_rule: billing.preview.due_rule,
           billing_timezone: timezone
         },
       });
@@ -93,7 +96,7 @@ export function CardSetupForm({ type, onBack }: { type: AccountType; onBack: () 
         helperText="Informational. Purchases can still be recorded after an over-limit warning."
         slotProps={{ htmlInput: { inputMode: "decimal" } }}
       />
-      <BillingDateFields closingDate={closingDate} draft={dueDraft} onClosingDate={setClosingDate} onDraft={setDueDraft} />
+      <BillingDateFields closingDate={closingDate} draft={dueDraft} schedule={billing} onClosingDate={setClosingDate} onDraft={setDueDraft} />
       <BillingTimezoneField value={timezone} onChange={setTimezone} onOptions={setTimezoneOptions}
         defaultAttempted={timezoneDefaultAttempted} onDefaultAttempted={setTimezoneDefaultAttempted} />
     </Stack>
