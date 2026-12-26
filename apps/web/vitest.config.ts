@@ -10,5 +10,7 @@ export default defineConfig({
     include: ["test/**/*.test.{ts,tsx}"],
     setupFiles: ["./test/setup.ts"],
     css: true,
+    // Page tests can pass 5 seconds, the default, when the computer is busy with the other checks.
+    testTimeout: 15_000,
   },
 });

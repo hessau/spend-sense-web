@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SpendSenseProvider } from "@spendsense/financial-components";
 import { OnboardingAccountForm } from "../components/finance/onboarding-account";
@@ -22,28 +22,35 @@ function show() {
   render(<SpendSenseProvider locale="es-MX" currency="MXN"><OnboardingAccountForm /></SpendSenseProvider>);
 }
 async function next() { await userEvent.click(screen.getByRole("button", { name: "Continue" })); }
+// Fills each name in one step: typing letter by letter is slow, and the cash review test covers it.
 async function details(credit = false) {
-  await userEvent.type(screen.getByRole("textbox", { name: /Account name/ }), "Everyday");
-  await userEvent.type(screen.getByRole("textbox", { name: /Alias/ }), "Personal");
+  fireEvent.change(screen.getByRole("textbox", { name: /Account name/ }), { target: { value: "Everyday" } });
+  fireEvent.change(screen.getByRole("textbox", { name: /Alias/ }), { target: { value: "Personal" } });
   if (credit) await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "3");
 }
 async function pickDate(label: string, month: string, day: string) {
   await userEvent.click(screen.getByRole("button", { name: `Choose ${label.toLowerCase()}` }));
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), month);
-  await userEvent.click(screen.getByRole("gridcell", { name: new RegExp(`^${day} `) }));
+  const calendar = within(screen.getByRole("dialog"));
+  await userEvent.selectOptions(calendar.getByRole("combobox", { name: "Month" }), month);
+  await userEvent.click(calendar.getByRole("gridcell", { name: new RegExp(`^${day} `) }));
 }
 async function billing() {
   await pickDate("Statement closing date", "10", "20");
   fireEvent.change(screen.getByRole("spinbutton", { name: "Days after closing" }), { target: { value: "15" } });
   await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Billing timezone/ }), "America/Mexico_City");
 }
-it("keeps shared details on type selection and preserves both branches through Back", async () => {
+it("keeps shared details on type selection and through Back", async () => {
   show(); await details(true);
   expect(screen.getByRole("textbox", { name: /Account name/ })).toHaveValue("Everyday");
   expect(screen.queryByLabelText(/Statement closing date/)).not.toBeInTheDocument();
-  await next(); await billing();
+  await next();
   await userEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(screen.getByRole("textbox", { name: /Alias/ })).toHaveValue("Personal");
+  expect(mocks.data).not.toHaveBeenCalled();
+});
+it("preserves the card branch through Back and a visit to the cash branch", async () => {
+  show(); await details(true); await next(); await billing();
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "1");
   await next();
   fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "-125.50" } });
@@ -52,6 +59,15 @@ it("keeps shared details on type selection and preserves both branches through B
   await next();
   expect(screen.getByLabelText(/Statement closing date/)).toHaveValue("20 de noviembre");
   expect(await screen.findByRole("combobox", { name: /Billing timezone/ })).toHaveValue("America/Mexico_City");
+  expect(mocks.data).not.toHaveBeenCalled();
+});
+it("preserves the cash branch through Back and a visit to the card branch", async () => {
+  show(); await details(); await next();
+  fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "-125.50" } });
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "3");
+  await next();
+  expect(screen.getByLabelText(/Statement closing date/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Back" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "1");
   await next();
@@ -59,7 +75,10 @@ it("keeps shared details on type selection and preserves both branches through B
   expect(mocks.data).not.toHaveBeenCalled();
 });
 it("reviews exact cash balances and only creates after final confirmation", async () => {
-  show(); await details(); await next();
+  show();
+  await userEvent.type(screen.getByRole("textbox", { name: /Account name/ }), "Everyday");
+  await userEvent.type(screen.getByRole("textbox", { name: /Alias/ }), "Personal");
+  await next();
   fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "-125.50" } });
   await next();
   expect(screen.getByRole("heading", { name: "Review your account" })).toBeInTheDocument();
