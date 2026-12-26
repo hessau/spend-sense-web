@@ -1,7 +1,7 @@
 # Frontend refactor: one folder per feature
 
 **Status:** Draft; the structure is agreed, the order of work is proposed
-**Updated:** December 24, 2026
+**Updated:** December 26, 2026
 
 ## Purpose
 
@@ -54,7 +54,8 @@ Slice 8 depends on the backend offering a due-date preview. That work is planned
 
 - [x] Agree on one folder per feature (December 24, 2026)
 - [x] Write the plan for slice 1 (December 24, 2026)
-- [ ] Slices 1 to 8
+- [ ] Slices 1 to 7
+- [x] Slice 8 (December 26, 2026): the card forms use `POST /v1/billing-schedule-preview`, and the calculations in `dates.ts` are gone
 
 ## Surprises & Discoveries
 
@@ -65,6 +66,8 @@ Slice 8 depends on the backend offering a due-date preview. That work is planned
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
+| 2026-12-26 | Do slice 8 before the others | It does not depend on the new folders, and a second copy of a payment rule is the bigger risk | The order in the table |
+| 2026-12-26 | When the dates cannot be loaded, the form keeps what was typed, offers to load them again and does not save | Saving a rule nobody checked could create a card with a wrong schedule | - |
 | 2026-12-24 | Write each slice's plan just before starting it | Later plans should use what earlier slices taught us | - |
 | 2026-12-24 | Move the shared files last | Moving them first would touch almost every screen at once | - |
 
