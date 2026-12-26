@@ -14,6 +14,11 @@ export type CardSettings = {
   billing_timezone: string;
   version: number;
 };
+export type SchedulePreview = {
+  closing_day: number;
+  due_rule: DueRule;
+  cycles: { closing_date: string; due_date: string }[];
+};
 export type Statement = CardMoney & {
   id: number;
   account_id: number;

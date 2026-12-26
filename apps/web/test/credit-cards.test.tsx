@@ -483,7 +483,9 @@ it("uses the shared timezone selector when adding another credit card", async ()
     { id: "America/Mexico_City", name: "Mexico City", country_code: "MX" },
     { id: "America/New_York", name: "New York", country_code: "US" },
   ];
-  mocks.data.mockImplementation(async (path: string) => path === "timezones" ? choices : { id: 11 });
+  mocks.data.mockImplementation(async (path: string, options?: { json: { closing_date: string; due_rule: unknown } }) => path === "timezones" ? choices
+    : path === "billing-schedule-preview" ? { closing_day: 20, due_rule: options!.json.due_rule, cycles: [{ closing_date: options!.json.closing_date, due_date: "2026-12-05" }] }
+    : { id: 11 });
   show(<CardSetupForm type={{ id: 3, name: "Credit card", category: "credit" }} onBack={vi.fn()} />);
   await userEvent.type(screen.getByRole("textbox", { name: /Card name/ }), "Second card");
   await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Billing timezone/ }), "America/New_York");
@@ -492,8 +494,12 @@ it("uses the shared timezone selector when adding another credit card", async ()
   await userEvent.click(screen.getByRole("gridcell", { name: /^20 / }));
   fireEvent.change(screen.getByRole("spinbutton", { name: "Days after closing" }), { target: { value: "15" } });
   await userEvent.click(screen.getByRole("button", { name: "Save card" }));
+  expect(await screen.findByText(/payment dates are still loading/)).toBeInTheDocument();
+  expect(mocks.data).not.toHaveBeenCalledWith("accounts", expect.anything());
+  expect(await screen.findByText(/Payment due: 15 calendar days after closing/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Save card" }));
   await waitFor(() => expect(mocks.data).toHaveBeenCalledWith("accounts", expect.objectContaining({
-    json: expect.objectContaining({ credit_card_settings: expect.objectContaining({ billing_timezone: "America/New_York" }) }),
+    json: expect.objectContaining({ credit_card_settings: expect.objectContaining({ billing_timezone: "America/New_York", closing_day: 20, due_rule: { type: "days_after_close", days: 15 } }) }),
   })));
   expect(mocks.push).toHaveBeenCalledWith("/accounts/11");
 });

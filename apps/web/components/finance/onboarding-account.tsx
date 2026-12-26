@@ -11,7 +11,8 @@ import { money, validAmount } from "../../lib/finance";
 import { useFinance } from "./workspace";
 import { ErrorNotice, Field, Panel, Select } from "./shared";
 import { BillingDateFields } from "./credit-cards/billing-date-fields";
-import { billingDate, billingRuleLabel, deriveDueDate, dueRuleFromDraft, emptyBillingRule } from "../../lib/credit-cards/dates";
+import { missingScheduleMessage, useBillingSchedule } from "./credit-cards/billing-schedule";
+import { billingDate, billingRuleLabel, emptyBillingRule } from "../../lib/credit-cards/dates";
 import { useCardOperation } from "./credit-cards/operation";
 
 export function OnboardingAccountForm() {
@@ -42,9 +43,8 @@ export function OnboardingAccountForm() {
     scope: "card-setup", path: "accounts",
     onSuccess: () => { refresh(); router.push("/dashboard"); },
   });
-  const dueRule = dueRuleFromDraft(closingDate, dueDraft);
-  const dueDate = dueRule && deriveDueDate(closingDate, dueRule);
-  const schedule = dueRule ? { closing_day: Number(closingDate.slice(-2)), due_rule: dueRule } : undefined;
+  const billing = useBillingSchedule(closingDate, dueDraft);
+  const schedule = billing.preview && { closing_day: billing.preview.closing_day, due_rule: billing.preview.due_rule };
   const locked = busy || card.locked;
   const positions = credit
     ? [{ currency_id: cardCurrency, is_primary: true, opening_balance: "0" }]
@@ -56,6 +56,8 @@ export function OnboardingAccountForm() {
   }
   function validateSettings() {
     if (credit) {
+      const missing = missingScheduleMessage(billing);
+      if (missing) { setError(new Error(missing)); return false; }
       const validTimezone = timezoneOptions?.some((option) => option.id === timezone) === true;
       if (!currency || (limit.trim() && !validAmount(limit.trim(), currency.decimal_places)) || !validTimezone || !schedule) {
         setError(new Error("Choose a currency, a positive credit limit or no limit, a valid payment due rule, and a valid billing timezone."));
@@ -116,7 +118,7 @@ export function OnboardingAccountForm() {
                 {currencies.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
               </Field>
               <Field label="Credit limit (optional)" value={limit} onChange={(e) => setLimit(e.target.value)} inputMode="decimal" helperText="Informational. Purchases can still be recorded after an over-limit warning." />
-              <BillingDateFields closingDate={closingDate} draft={dueDraft} onClosingDate={setClosingDate} onDraft={setDueDraft} />
+              <BillingDateFields closingDate={closingDate} draft={dueDraft} schedule={billing} onClosingDate={setClosingDate} onDraft={setDueDraft} />
               <BillingTimezoneField value={timezone} onChange={setTimezone} onOptions={setTimezoneOptions}
                 defaultAttempted={timezoneDefaultAttempted} onDefaultAttempted={setTimezoneDefaultAttempted} />
             </> : <>
@@ -146,7 +148,7 @@ export function OnboardingAccountForm() {
               })}
               {credit ? <>
                 <dt>Credit limit</dt><dd>{limit.trim() ? `${money(limit.trim(), currency!.code, currency!.decimal_places)} · ${currency!.code}` : "No configured limit"}</dd>
-                <dt>Selected billing cycle</dt><dd>{billingDate(closingDate)} → {billingDate(dueDate!)}</dd>
+                <dt>Selected billing cycle</dt><dd>{billingDate(closingDate)} → {billingDate(billing.preview!.cycles[0]!.due_date)}</dd>
                 <dt>Recurring billing schedule</dt><dd>Closes on day {schedule!.closing_day} each month · Payment due: {billingRuleLabel(schedule!.due_rule)}.</dd>
                 <dt>Billing timezone</dt><dd>{timezone.trim()}</dd>
               </> : null}
