@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -656,7 +656,14 @@ export function TransactionForm({
     </Stack>
   );
 }
-export function TransactionDetail({ id }: { id: string }) {
+export function TransactionDetail({
+  id,
+  extra,
+}: {
+  id: string;
+  /** Shown below the details of income and expenses the person recorded. */
+  extra?: (transaction: TransactionResponse) => ReactNode;
+}) {
   const result = useResource(async () => {
     const transaction = await data<TransactionResponse>(`transactions/${id}`);
     const transfer = transaction.transfer_id
@@ -775,6 +782,9 @@ export function TransactionDetail({ id }: { id: string }) {
               </Typography>
             </Stack>
           </Panel>
+          {["income", "expense"].includes(t.type) && !t.is_opening_balance
+            ? extra?.(t)
+            : null}
         </>
       )}
       {t.is_opening_balance ? (

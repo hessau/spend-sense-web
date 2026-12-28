@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { TransactionDetail } from "../../../../components/finance/transactions";
+import { TransactionPage } from "./transaction-page";
 export default async function Page({
   params,
 }: {
@@ -8,7 +8,7 @@ export default async function Page({
   const { id } = await params;
   return (
     <Suspense fallback={<p role="status">Loading…</p>}>
-      <TransactionDetail id={id} />
+      <TransactionPage id={id} />
     </Suspense>
   );
 }
