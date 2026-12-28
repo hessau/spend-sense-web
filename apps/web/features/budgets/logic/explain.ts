@@ -4,6 +4,7 @@ import { hasUnknownOutcome } from "../../../lib/financial-operations";
 const refusals: Record<string, string> = {
   budget_version_conflict: "This changed in another tab or device, so your change was not saved. The current values are shown. Try again.",
   budget_month_not_current: "The month has ended, so your change was not saved. The new month is shown.",
+  budget_nothing_to_carry_over: "Nothing is left of this item to carry over. The current values are shown.",
   budget_month_exists: "This month was already started in another tab or device.",
   budget_already_set_up: "Budgets were already set up in another tab or device.",
   budget_roles_required: "An account was added after this page loaded. Choose its role and try again.",

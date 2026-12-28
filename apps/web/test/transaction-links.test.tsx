@@ -43,7 +43,8 @@ beforeEach(() => {
     if (path === "transactions/9") return shown;
     if (path === "transactions/9/budget-links") return links;
     if (path === "budget-settings") return { setup_required: !current, timezone: null, current_month: current };
-    if (path === "budgets/2027-01") return { items: [item(7, "Food"), item(8, "Home"), item(10, "Pay", { type: "income" }), item(11, "Trip", { currency_id: 2 })] };
+    if (path === "budgets/2027-01") return { items: [item(7, "Food"), item(8, "Home"), item(10, "Pay", { type: "income" }), item(11, "Trip", { currency_id: 2 })],
+      unfinished_items: [item(3, "Home", { expected_date: "2026-12-05" })] };
     if (options) return link(path, options.json, options.headers["Idempotency-Key"]);
     throw new Error(path);
   });
@@ -65,7 +66,7 @@ it("shows the items it pays for and what is not linked", async () => {
 it("links what is left to an item of its type and currency", async () => {
   show();
   const choice = await screen.findByLabelText(/^Planned item/);
-  expect(within(choice).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an item", "Home"]);
+  expect(within(choice).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an item", "Home", "Home · diciembre de 2026"]);
   await userEvent.selectOptions(choice, "Home");
   expect(screen.getByLabelText(/^Amount to link/)).toHaveValue("400");
   await press("Link to budget");

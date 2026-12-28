@@ -14,6 +14,7 @@ import { amountStyle } from "./figures";
 import { ItemDialog } from "./item-dialog";
 import { ItemPayments, ItemStatusChip } from "./item-payments";
 import { LinkDialog, RetryLink } from "./link-dialog";
+import { Unfinished } from "./unfinished";
 
 const lists = [
   { type: "income", title: "Income", add: "Add income", empty: "No income planned yet." },
@@ -64,10 +65,19 @@ export function Items({ budget, stale, change, finish }: {
     sx: { "&[aria-disabled=true]": { opacity: 0.4, cursor: "default" } },
   });
 
+  function openLink(item: BudgetItem) {
+    linking.clear();
+    setLinked(item);
+  }
   async function saveEdit(item: BudgetItem, fields: ItemFields) {
     setProblem(undefined);
     const result = await change.run(() => budgetApi.changeItem(item, fields), setProblem);
     if (result !== "invalid") setEdit(undefined);
+  }
+  async function carryOver(item: BudgetItem) {
+    const result = await change.run(() => budgetApi.carryOver(item));
+    // The button goes away with the item, which is now in this list.
+    if (result === "saved") headings.current[item.type]?.focus();
   }
   async function unlink(item: BudgetItem, link: ItemLink) {
     const result = await change.run(() => budgetApi.removeLink(link.id));
@@ -114,7 +124,7 @@ export function Items({ budget, stale, change, finish }: {
                       href={recordHref({ ...item, amount: item.status === "paid" ? "" : item.unpaid_amount })}>
                       Record {item.type === "income" ? "income" : "payment"}
                     </Button>
-                    <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => { linking.clear(); setLinked(item); })}>Link transaction</Button>
+                    <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => openLink(item))}>Link transaction</Button>
                     <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
                     <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
                       {...action(() => void change.run(() => budgetApi.changeItem(item, { included: !item.included })))}>
@@ -129,11 +139,13 @@ export function Items({ budget, stale, change, finish }: {
           </Panel>
         );
       })}
+      <Unfinished items={budget.unfinished_items} action={action} onLink={openLink}
+        onCarry={(item) => void carryOver(item)} onUnlink={(item, link) => void unlink(item, link)} />
       {add ? <ItemDialog budget={budget} month={adding.original?.month} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original?.item}
         busy={adding.busy} locked={!!adding.original} error={adding.error}
         onSubmit={(item) => { setAsked(add); keepCurrency(userId, item.currency_id); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
       {unsure ? <RetryLink name={unsure.item.name} amount={format.amount(unsure.link.amount, unsure.item)} busy={linking.busy} error={linking.error}
-        onRetry={() => { setLinked(budget.items.find(({ id }) => id === unsure.item.id)); void linking.submit(unsure); }} />
+        onRetry={() => { setLinked([...budget.items, ...budget.unfinished_items].find(({ id }) => id === unsure.item.id)); void linking.submit(unsure); }} />
         : linked ? <LinkDialog key={linked.id} item={linked} busy={linking.busy} error={linking.error} onClose={() => setLinked(undefined)}
           onSubmit={(link) => void linking.submit({ link,
             item: { id: linked.id, name: linked.name, currency_id: linked.currency_id, currency_code: linked.currency_code } })} /> : null}

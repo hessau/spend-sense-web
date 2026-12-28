@@ -21,7 +21,11 @@ export function TransactionLinks({ transaction }: { transaction: { id: number; t
   const format = useBudgetFormat();
   const view = useResource(async () => {
     const [linked, { current_month }] = await Promise.all([budgetApi.transactionLinks(id), budgetApi.settings()]);
-    return { ...linked, items: current_month ? (await budgetApi.month(current_month)).items : [] };
+    if (!current_month) return { ...linked, items: [] };
+    const { items, unfinished_items } = await budgetApi.month(current_month);
+    // A late payment can be for an item of the month before, whose name can be in this month too.
+    const late = unfinished_items.map((item) => ({ ...item, name: `${item.name} · ${format.month(item.expected_date.slice(0, 7))}` }));
+    return { ...linked, items: [...items, ...late] };
   }, [id], ["transactions"], true);
   const [chosen, setChosen] = useState<number | "">("");
   const [typed, setTyped] = useState<string>();
