@@ -22,14 +22,15 @@ export function ItemPayments({ item, action, onRemove }: {
 }) {
   const format = useBudgetFormat();
   if (!item.links.length) return null;
+  const onCard = item.links.some(({ on_card }) => on_card);
   return (
     <Stack spacing={1} sx={{ mt: 1 }}>
       <Typography variant="body2">
-        {format.amount(item.linked_amount, item)} {words[item.type].done} · {format.amount(item.unpaid_amount, item)} left
+        {format.amount(item.linked_amount, item)} {onCard ? "linked" : words[item.type].done} · {format.amount(item.unpaid_amount, item)} left
       </Typography>
-      {item.links.some(({ on_card }) => on_card) ? (
+      {onCard ? (
         <Typography variant="body2" color="text.secondary">
-          {format.amount(item.on_card_amount, item)} was bought with a card, so it is counted in that card’s payments.
+          {format.amount(item.on_card_amount, item)} of it was bought with a card. You pay it with that card’s bill.
         </Typography>
       ) : null}
       <Stack component="ul" aria-label={`Transactions for ${item.name}`} sx={{ m: 0, p: 0, listStyle: "none" }}>
