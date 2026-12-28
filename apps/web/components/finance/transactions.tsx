@@ -39,6 +39,8 @@ import {
   validAmount,
   safeReturn,
 } from "../../lib/finance";
+import { plannedItem } from "../../lib/planned-item";
+import { PlannedNotice } from "./planned-notice";
 import { useFinance } from "./workspace";
 import {
   Field as TextField,
@@ -275,7 +277,7 @@ export function TransactionsScreen() {
     </Stack>
   );
 }
-type Draft = Pick<
+type Draft = { budget_item_id?: number } & Pick<
   TransactionResponse,
   | "account_id"
   | "currency_id"
@@ -320,9 +322,15 @@ export function TransactionForm({
   const recovered = recovery.pending;
   const initial = recovered?.payload || transaction;
   const available = accounts.filter((a) => a.status === "active");
+  // A kept original decides for itself which item it belongs to.
+  const planned = initial ? undefined : plannedItem(params, categories);
+  const [budgetItem] = useState(recovered ? recovered.payload.budget_item_id : planned?.id);
+  const holdsPlanned = (a: (typeof accounts)[number]) =>
+    a.currencies.some((c) => c.currency_id === planned?.currency_id && c.status === "active");
   const first =
     initial?.account_id ||
     Number(params.get("account_id")) ||
+    available.find(holdsPlanned)?.id ||
     available[0]?.id ||
     0;
   const [type, setType] = useState<string>(
@@ -331,6 +339,7 @@ export function TransactionForm({
   const [accountId, setAccount] = useState(first);
   const [currencyId, setCurrency] = useState(
     initial?.currency_id ||
+      planned?.currency_id ||
       accounts
         .find((a) => a.id === first)
         ?.currencies.find((c) => c.is_primary && c.status === "active")
@@ -338,12 +347,12 @@ export function TransactionForm({
       0,
   );
   const [categoryId, setCategory] = useState<number | "">(
-    initial?.category_id || "",
+    initial?.category_id || planned?.category_id || "",
   );
   const [direction, setDirection] = useState(
     initial?.adjustment_direction || "increase",
   );
-  const [amount, setAmount] = useState(initial?.amount || "");
+  const [amount, setAmount] = useState(initial?.amount || planned?.amount || "");
   const [error, setError] = useState<unknown>(
     recovered
       ? new Error(
@@ -382,6 +391,7 @@ export function TransactionForm({
         title={transaction ? "Edit transaction" : "Add transaction"}
         description="Amounts are always positive. The type and adjustment direction determine the balance effect."
       />
+      {budgetItem ? <PlannedNotice name={planned?.name} /> : null}
       <Panel error={error}>
         <Stack
           component="form"
@@ -435,6 +445,7 @@ export function TransactionForm({
                       : transaction
                         ? { adjustment_direction: null }
                         : {}),
+                    ...(budgetItem ? { budget_item_id: budgetItem } : {}),
                   };
             original.current = input;
             lock.current = true;
@@ -506,7 +517,9 @@ export function TransactionForm({
                   setCategory("");
                 }}
                 required
-                options={(transaction
+                options={(budgetItem
+                  ? [type]
+                  : transaction
                   ? ["income", "expense", "adjustment"]
                   : ["income", "expense", "transfer", "adjustment"]
                 ).map((t) => ({ id: t, name: t }))}
@@ -518,11 +531,13 @@ export function TransactionForm({
                   const id = Number(v);
                   setAccount(id);
                   setCurrency(
-                    accounts
-                      .find((a) => a.id === id)
-                      ?.currencies.find(
-                        (c) => c.is_primary && c.status === "active",
-                      )?.currency_id || 0,
+                    planned && accounts.some((a) => a.id === id && holdsPlanned(a))
+                      ? planned.currency_id
+                      : accounts
+                          .find((a) => a.id === id)
+                          ?.currencies.find(
+                            (c) => c.is_primary && c.status === "active",
+                          )?.currency_id || 0,
                   );
                 }}
                 required
@@ -612,7 +627,7 @@ export function TransactionForm({
                     : "Description"
                 }
                 required
-                defaultValue={initial?.description}
+                defaultValue={initial?.description ?? planned?.name}
               />
               <TextField
                 name="notes"

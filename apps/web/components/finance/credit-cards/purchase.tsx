@@ -7,9 +7,11 @@ import type { AccountResponse } from "../../../lib/api/models";
 import type { CardTransaction } from "../../../lib/credit-cards/models";
 import { cardApi } from "../../../lib/credit-cards/api";
 import { localDateTime, safeReturn, validAmount } from "../../../lib/finance";
+import { plannedItem } from "../../../lib/planned-item";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
 import { useResource } from "../shared";
+import { PlannedNotice } from "../planned-notice";
 import { useCardOperation } from "./operation";
 import { readState } from "./views";
 import { CardAmount, ReadResult } from "./views";
@@ -20,11 +22,12 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
   const params = useSearchParams();
   const router = useRouter();
   const currency = account.currencies.find((c) => c.status === "active") || account.currencies[0];
-  const [amount, setAmount] = useState(transaction?.amount || "");
+  const planned = transaction ? undefined : plannedItem(params, categories);
+  const [amount, setAmount] = useState(transaction?.amount || planned?.amount || "");
   const [date, setDate] = useState(localDateTime(transaction?.transaction_date));
-  const [description, setDescription] = useState(transaction?.description || "");
+  const [description, setDescription] = useState(transaction?.description || planned?.name || "");
   const [notes, setNotes] = useState(transaction?.notes || "");
-  const [category, setCategory] = useState(transaction?.category_id || "");
+  const [category, setCategory] = useState(transaction?.category_id || planned?.category_id || "");
   const [financed, setFinanced] = useState(false);
   const [count, setCount] = useState("");
   const [firstDate, setFirstDate] = useState("");
@@ -58,6 +61,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
     transaction_date: date ? new Date(date).toISOString() : "",
     description: description.trim(),
     notes: notes.trim() || null,
+    ...(planned ? { budget_item_id: planned.id } : {}),
     ...(financed ? {
       installment_plan: {
         installment_count: Number(count),
@@ -115,6 +119,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
       title={transaction ? "Edit card purchase" : "Add card purchase"}
       description="The full purchase amount counts as spending on the purchase date"
     />
+    {planned ? <PlannedNotice name={planned.name} /> : null}
     <Stack
       component="fieldset"
       spacing={3}
@@ -137,7 +142,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
         select
         label="Transaction type"
         value="expense"
-        disabled={!!transaction}
+        disabled={!!transaction || !!planned}
         onChange={(e) => onType(e.target.value)}
         slotProps={{ select: { native: true } }}
       >

@@ -1,0 +1,26 @@
+import type { Category } from "./api/models";
+
+export type PlannedItem = { id: number; name: string; type: "income" | "expense"; amount: string; currency_id: number; category_id: number };
+
+/** The page that records a transaction for a planned budget item, already filled in. */
+export function recordHref(item: PlannedItem) {
+  const { id, name, ...fields } = item;
+  return `/transactions/new?${new URLSearchParams({
+    budget_item_id: String(id), description: name, type: fields.type, amount: fields.amount,
+    currency_id: String(fields.currency_id), category_id: String(fields.category_id), returnTo: "/budgets",
+  })}`;
+}
+
+/** Reads what recordHref wrote. The API checks that the item exists and fits. */
+export function plannedItem(params: Pick<URLSearchParams, "get">, categories: Category[]) {
+  const id = Number(params.get("budget_item_id"));
+  if (!Number.isSafeInteger(id) || id <= 0) return undefined;
+  const category = categories.find((c) => c.id === Number(params.get("category_id")) && c.status === "active");
+  return {
+    id,
+    name: params.get("description") || "",
+    amount: params.get("amount") || "",
+    currency_id: Number(params.get("currency_id")) || 0,
+    category_id: category?.id,
+  };
+}

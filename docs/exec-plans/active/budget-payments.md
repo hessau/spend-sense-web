@@ -42,7 +42,7 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 
 - [x] Step 1 (December 28, 2026)
 - [x] Step 2 (December 28, 2026)
-- [ ] Step 3
+- [x] Step 3 (December 28, 2026)
 - [ ] Step 4
 - [ ] Step 5
 
@@ -54,6 +54,7 @@ None yet.
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
+| 2026-12-28 | Recording from an item opens the normal transaction form, filled in through its address | It already handles accounts, card purchases, installments and lost answers. A form inside the budget page would repeat all of that | - |
 | 2026-12-28 | Linking suggests all that is left of the transaction | The API gives that amount. Suggesting the smaller of it and what the item needs would make the page calculate | - |
 | 2026-12-28 | Unlinking asks nothing first | Linking again undoes it, and no balance changes | - |
 

@@ -68,6 +68,14 @@ it("speaks of received money for income", async () => {
   expect(screen.getByText(/received · MXN.0\.00 left/)).toBeInTheDocument();
 });
 
+it("opens the transaction form with what is left to pay", async () => {
+  items = [partly];
+  show();
+  const href = (await screen.findByRole("link", { name: "Record payment for Rent" })).getAttribute("href")!;
+  expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({ budget_item_id: "7", description: "Rent", type: "expense",
+    amount: "3111", currency_id: "1", category_id: "2", returnTo: "/budgets" });
+});
+
 it("links part of a transaction, starting from all that is left of it", async () => {
   show();
   expect(await screen.findByText("Unpaid")).toBeInTheDocument();
