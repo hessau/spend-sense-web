@@ -62,7 +62,7 @@ it("does not link to card pages that are turned off", async () => {
   mocks.cardsEnabled = false;
   show();
   expect(await screen.findByText(/Newer purchases are missing/)).toBeInTheDocument();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Next months", "Past months"]);
 });
 
 it("leaves the card section out when there are no cards", async () => {
