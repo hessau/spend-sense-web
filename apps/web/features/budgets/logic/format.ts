@@ -19,6 +19,8 @@ export function useBudgetFormat() {
       money(value, currency_code, currencies.find((currency) => currency.id === currency_id)?.decimal_places),
     month: (month: string) =>
       new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" }).format(noon(`${month}-01`)),
+    /** A moment in the person's own time, as on the transaction pages. */
+    moment: (moment: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(moment)),
     day: (day: string) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "short" }).format(noon(day)),
   };
 }

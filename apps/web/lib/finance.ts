@@ -75,7 +75,7 @@ export class LogicalSubmission {
 }
 
 export function safeReturn(value: string | null) {
-  return value && /^\/(transactions|accounts|dashboard)([/?]|$)/.test(value)
+  return value && /^\/(transactions|accounts|dashboard|budgets)([/?]|$)/.test(value)
     ? value
     : "/transactions";
 }
