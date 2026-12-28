@@ -28,7 +28,11 @@ export function BudgetScreen() {
   const { reload } = budget;
   // The month may have ended, or changed in another tab, while this one was hidden.
   useEffect(() => {
-    const shown = () => { if (document.visibilityState === "visible") reload(); };
+    const shown = () => {
+      if (document.visibilityState !== "visible") return;
+      refreshFinancialResources(["accounts", "categories"]);
+      reload();
+    };
     document.addEventListener("visibilitychange", shown);
     return () => document.removeEventListener("visibilitychange", shown);
   }, [reload]);
