@@ -55,14 +55,21 @@ it("shows the API's status and amounts, and the transactions behind them", async
   items = [partly];
   show();
   expect(await screen.findByText("Partly paid")).toBeInTheDocument();
-  expect(screen.getByText(/MXN.5,000\.00 paid · MXN.3,111\.00 left/)).toBeInTheDocument();
-  expect(screen.getByText(/MXN.700\.00 was bought with a card/)).toBeInTheDocument();
+  expect(screen.getByText(/MXN.5,000\.00 linked · MXN.3,111\.00 left/)).toBeInTheDocument();
+  expect(screen.getByText(/MXN.700\.00 of it was bought with a card/)).toBeInTheDocument();
   const list = within(screen.getByRole("list", { name: "Transactions for Rent" }));
   expect(list.getByRole("link", { name: "Landlord" })).toHaveAttribute("href", "/transactions/9?returnTo=/budgets");
 });
 
+it("says paid when no card is involved", async () => {
+  items = [{ ...partly, on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false }] }];
+  show();
+  expect(await screen.findByText(/MXN.5,000\.00 paid · MXN.3,111\.00 left/)).toBeInTheDocument();
+  expect(screen.queryByText(/bought with a card/)).not.toBeInTheDocument();
+});
+
 it("speaks of received money for income", async () => {
-  items = [{ ...partly, type: "income", status: "paid", unpaid_amount: "0" }];
+  items = [{ ...partly, type: "income", status: "paid", unpaid_amount: "0", on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false }] }];
   show();
   expect(await screen.findByText("Received")).toBeInTheDocument();
   expect(screen.getByText(/received · MXN.0\.00 left/)).toBeInTheDocument();

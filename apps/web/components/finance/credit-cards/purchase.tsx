@@ -75,6 +75,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
     scope: `card-purchase:${transaction?.id || "new"}`,
     path: transaction ? `transactions/${transaction.id}` : "transactions",
     method: transaction ? "PATCH" : "POST",
+    refusalSettles: !transaction,
     onSuccess: (saved) => {
       setResult({ ...saved, installment_plan_id: saved.installment_plan?.id ?? null,
         credit_impact: saved.credit_impact && currency ? { ...saved.credit_impact, currency_code: currency.code, decimal_places: currency.decimal_places } : null });
