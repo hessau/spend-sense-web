@@ -1,6 +1,6 @@
 # Other months and budget health
 
-**Status:** Building
+**Status:** Built; waiting for the owner's audit and merge
 **Updated:** December 28, 2026
 
 ## Purpose
@@ -58,4 +58,4 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 ## Outcomes & Retrospective
 
-To fill in when finished.
+Built as planned. An independent review found that the outlook could be incomplete without saying so; two notices were added (D24). Browser tests passed at both sizes with a stand-in sign-in. Not tried with a real sign-in or real data.
