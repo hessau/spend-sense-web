@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { Stack, Typography } from "@mui/material";
+import NextLink from "next/link";
+import { Link, Stack, Typography } from "@mui/material";
 import { Panel } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
 import type { BudgetCard } from "../api/models";
@@ -23,7 +23,7 @@ export function CardPayments({ cards }: { cards: BudgetCard[] }) {
             {card.closing_pending ? (
               <Typography>
                 Newer purchases are missing from this amount until you close the finished bill.{" "}
-                {cardsEnabled ? <Link href={`/accounts/${card.account_id}/statements`}>Review {card.name} bills</Link> : null}
+                {cardsEnabled ? <Link component={NextLink} href={`/accounts/${card.account_id}/statements`}>Review {card.name} bills</Link> : null}
               </Typography>
             ) : null}
           </Stack>

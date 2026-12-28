@@ -1,14 +1,12 @@
 import { useRef, useState } from "react";
-import { isInputError } from "./explain";
 
 /**
- * Sends a change based on a version. Whatever the answer, `finish` loads the current values, except
- * when the person can correct what they typed and there is a form to show it in.
+ * Sends a change based on a version. Whatever the answer, `finish` loads the current values.
  */
 export function useChange(finish: (error?: unknown) => void) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  async function run(change: () => Promise<unknown>, onInputError?: (error: unknown) => void) {
+  async function run(change: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -20,8 +18,7 @@ export function useChange(finish: (error?: unknown) => void) {
     }
     lock.current = false;
     setBusy(false);
-    if (onInputError && isInputError(failure)) onInputError(failure);
-    else finish(failure);
+    finish(failure);
   }
   return { busy, run };
 }
