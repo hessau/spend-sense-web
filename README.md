@@ -99,7 +99,7 @@ Log in as a **test user**, complete its profile, then close the codegen browser.
 SPENDSENSE_E2E_STORAGE_STATE=.auth/complete.json SPENDSENSE_E2E_ALLOW_WRITES=1 pnpm test:e2e
 ```
 
-The budget test (`budgets.spec.ts`) uses the same session. It sets budgets up, starts the month or continues in it, depending on where that user is, and can run again.
+The budget test (`budgets.spec.ts`) uses the same session. It sets budgets up, starts the month or continues in it, depending on where that user is, and can run again. The desktop and phone runs share that user's month, so add `--workers=1` to the command.
 
 Onboarding additionally uses `SPENDSENSE_E2E_PENDING_STORAGE_STATE=.auth/pending.json`: capture a fresh authenticated user before completing its local profile. This scenario runs only on desktop, and needs a fresh pending user on subsequent runs. Set `SPENDSENSE_E2E_BASE_URL` to test an already-running deployed frontend. Tests create clearly named E2E financial records; closed accounts retain history, so use a disposable database. The authenticated card and cash write scenarios passed against an isolated database; see the credit card validation record. Fresh-user onboarding remains a separately configured scenario.
 

@@ -92,6 +92,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 - The import rule between features does not exist yet; it is part of the refactor's first slice. Until then, reviews check that budgets import no other feature.
 - A browser in a time zone the API does not offer gets no suggestion, and setup waits for a choice.
 - The browser test ran against the real API code with a stand-in sign-in service, because the owner was away. It covered setup, a month not started and a month already started, on desktop and phone.
+- Two existing card browser tests fail when the payment dates load slowly: they press **Save card** before the dates arrive. They are left as they are, because changing them is not part of this plan.
 
 ## Decision Log
 
