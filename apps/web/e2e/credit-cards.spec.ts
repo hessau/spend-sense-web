@@ -51,7 +51,8 @@ test.describe("credit cards against an authenticated isolated test API", () => {
     ]);
     const type = types.find((t) => t.category === "credit");
     const currency = currencies.find((c) => c.decimal_places === 2);
-    const category = categories.find((c) => c.type === "expense" && c.status === "active");
+    // Other tests turn off the categories they add.
+    const category = categories.find((c) => c.type === "expense" && c.is_system);
     expect(type).toBeDefined(); expect(currency).toBeDefined(); expect(category).toBeDefined();
     const name = `E2E card ${crypto.randomUUID()}`;
     await page.goto("/accounts/new");
