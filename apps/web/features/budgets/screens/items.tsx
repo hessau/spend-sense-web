@@ -157,6 +157,7 @@ export function Items({ budget, stale, change, finish }: {
         <DialogTitle id="remove-item">Remove “{remove?.name}”?</DialogTitle>
         <DialogContent>
           <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
+          {remove?.repeats ? <Typography sx={{ mt: 2 }}>It also stops repeating: later months will not get a copy. To skip only this month, exclude it instead.</Typography> : null}
           {remove?.links.length ? <Typography sx={{ mt: 2 }}>Its transactions stay linked to it. To use them for another item, unlink them first.</Typography> : null}
         </DialogContent>
         <DialogActions>
