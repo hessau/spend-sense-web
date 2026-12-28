@@ -50,6 +50,7 @@ The owner asked for this plan to be written and built without waiting, so every 
 | --- | --- | --- | --- |
 | 2026-12-28 | D4: carrying over is a button on each item | Money planned for food and never needed should not come along by itself. The alternative was to carry everything | - |
 | 2026-12-28 | D10: it asks nothing first | The item is expected today, and its date can be edited afterwards. The alternative was to ask for a date | - |
+| 2026-12-28 | D14: the server boundary passes `budget-items/{id}/carry-over` and nothing near it | The page cannot reach the API otherwise. Without it, step 2 cannot be used | - |
 | 2026-12-28 | D13: no dismiss button | The list shows only the last started month, so it empties by itself. The alternative was to save which ones were dismissed | - |
 
 ## Outcomes & Retrospective
