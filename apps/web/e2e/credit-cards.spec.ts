@@ -19,6 +19,9 @@ async function api<T>(page: Page, path: string, payload?: unknown): Promise<T> {
   expect(result.ok(), `${path}: ${await result.text()}`).toBeTruthy();
   return (await result.json()).data as T;
 }
+// The form asks the API for the payment dates a moment after the last change, and cannot be saved before they arrive.
+const paymentDates = (page: Page) => expect(page.getByRole("heading", { name: /^Next three billing cycles/ })).toBeVisible();
+
 test.describe("credit cards against an authenticated isolated test API", () => {
   test.skip(!state || !allowWrites, "Requires dedicated test API, Auth0 storage state, flag enabled and explicit test writes opt-in.");
   test.use({ storageState: state || { cookies: [], origins: [] } });
@@ -33,6 +36,7 @@ test.describe("credit cards against an authenticated isolated test API", () => {
     await page.getByRole("radio",{name:"Day of the month",exact:true}).check();
     await pickDate(page, "Payment due date", "11", "5");
     await page.getByRole("combobox",{name:/Billing timezone/}).selectOption("America/Mexico_City");
+    await paymentDates(page);
     await page.getByRole("button",{name:"Save card",exact:true}).click();
     await expect(page).toHaveURL(/\/accounts\/\d+$/);
     const id=new URL(page.url()).pathname.split("/").pop();
@@ -47,7 +51,8 @@ test.describe("credit cards against an authenticated isolated test API", () => {
     ]);
     const type = types.find((t) => t.category === "credit");
     const currency = currencies.find((c) => c.decimal_places === 2);
-    const category = categories.find((c) => c.type === "expense" && c.status === "active");
+    // Other tests turn off the categories they add.
+    const category = categories.find((c) => c.type === "expense" && c.is_system);
     expect(type).toBeDefined(); expect(currency).toBeDefined(); expect(category).toBeDefined();
     const name = `E2E card ${crypto.randomUUID()}`;
     await page.goto("/accounts/new");
@@ -58,6 +63,7 @@ test.describe("credit cards against an authenticated isolated test API", () => {
     await pickDate(page, "Statement closing date", "10", "20");
     await page.getByRole("spinbutton", { name: "Days after closing", exact: true }).fill("20");
     await page.getByLabel(/^Billing timezone/).selectOption("America/Mexico_City");
+    await paymentDates(page);
     await page.getByRole("button", { name: "Save card", exact: true }).click();
     await expect(page).toHaveURL(/\/accounts\/\d+$/);
     const cardId = Number(new URL(page.url()).pathname.split("/").pop());
