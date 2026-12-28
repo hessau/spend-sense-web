@@ -8,8 +8,8 @@ import { isInputError } from "./explain";
 export function useChange(finish: (error?: unknown) => void) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  async function run(change: () => Promise<unknown>, onInputError?: (error: unknown) => void) {
-    if (lock.current) return;
+  async function run(change: () => Promise<unknown>, onInputError?: (error: unknown) => void): Promise<"saved" | "invalid" | "refused" | undefined> {
+    if (lock.current) return undefined;
     lock.current = true;
     setBusy(true);
     let failure: unknown;
@@ -20,8 +20,12 @@ export function useChange(finish: (error?: unknown) => void) {
     }
     lock.current = false;
     setBusy(false);
-    if (onInputError && isInputError(failure)) onInputError(failure);
-    else finish(failure);
+    if (onInputError && isInputError(failure)) {
+      onInputError(failure);
+      return "invalid";
+    }
+    finish(failure);
+    return failure ? "refused" : "saved";
   }
   return { busy, run };
 }

@@ -67,5 +67,5 @@ export function useCreate<T extends object>(
     else finish(failure);
   }
 
-  return { submit, busy, error, /** Set while its outcome is unknown. */ original: original?.payload };
+  return { submit, busy, error, clear: () => setError(undefined), /** Set while its outcome is unknown. */ original: original?.payload };
 }

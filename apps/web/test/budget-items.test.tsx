@@ -1,0 +1,212 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SpendSenseProvider } from "@spendsense/financial-components";
+import { BudgetScreen } from "../features/budgets/screens/budget-screen";
+import type { BudgetItem, MonthBudget } from "../features/budgets/api/models";
+import { ApiError } from "../lib/api/client";
+
+const mocks = vi.hoisted(() => ({ data: vi.fn(), request: vi.fn() }));
+vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: mocks.request }));
+vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
+  userId: 1, accounts: [], cardsEnabled: false,
+  currencies: [{ id: 1, code: "MXN", decimal_places: 2 }, { id: 2, code: "USD", decimal_places: 2 }],
+  categories: [
+    { id: 1, name: "Salary", type: "income", status: "active" },
+    { id: 2, name: "Housing", type: "expense", status: "active" },
+    { id: 3, name: "Old", type: "expense", status: "inactive" },
+  ],
+}) }));
+
+const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", category_id: 2, currency_id: 1, currency_code: "MXN",
+  amount: "8000.5", expected_date: "2027-01-15", included: true };
+const lost = () => new ApiError(0, { code: "network_error" });
+let items: BudgetItem[];
+let month: string;
+const add = vi.fn();
+const change = vi.fn();
+
+beforeEach(() => {
+  sessionStorage.clear();
+  items = [rent];
+  month = "2027-01";
+  add.mockReset().mockImplementation(async (json: BudgetItem) => {
+    items = [...items, { ...json, id: 8, version: 1, currency_code: "MXN" }];
+    return { id: 8, version: 1 };
+  });
+  change.mockReset().mockImplementation(async (json: Partial<BudgetItem>) => {
+    items = items.map((item) => item.id === 7 ? { ...item, ...json, version: item.version + 1 } : item);
+  });
+  mocks.request.mockReset().mockImplementation(async () => { items = items.filter((item) => item.id !== 7); });
+  mocks.data.mockReset().mockImplementation(async (path: string, options?: { method: string; json: BudgetItem; headers: Record<string, string> }) => {
+    if (path === `budgets/${month}/items`) return add(options!.json, options!.headers["Idempotency-Key"]);
+    if (path === "budget-items/7") return change(options!.json);
+    if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: month };
+    // The API's figure, not a sum made by the page.
+    const figures = [{ currency_id: 1, currency_code: "MXN", projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
+      reserve: "2", income_expected: "3", planned_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }];
+    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items } satisfies MonthBudget;
+  });
+});
+afterEach(cleanup);
+
+const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><BudgetScreen /></SpendSenseProvider>);
+const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const field = (name: RegExp) => screen.getByLabelText(name);
+const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+async function type(name: RegExp, text: string) {
+  await userEvent.clear(field(name));
+  await userEvent.type(field(name), text);
+}
+async function fillFood() {
+  await type(/^Name/, " Food ");
+  await userEvent.selectOptions(field(/^Category/), "Housing");
+  await type(/^Amount/, "150.25");
+  await press("Choose expected date");
+  await userEvent.click(await screen.findByRole("gridcell", { name: "20 de enero de 2027" }));
+  await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+}
+const food = { type: "expense", name: "Food", category_id: 2, currency_id: 1, amount: "150.25", expected_date: "2027-01-20", included: true };
+
+it("lists income and expenses apart, each with its category, date and amount", async () => {
+  show();
+  const expenses = within(await screen.findByRole("region", { name: "Expenses" }));
+  expect(expenses.getByRole("heading", { name: "Rent" })).toBeInTheDocument();
+  expect(expenses.getByText(/MXN.8,000\.50/)).toBeInTheDocument();
+  expect(expenses.getByText(/Housing · 15 ene/)).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Income" })).getByText("No income planned yet.")).toBeInTheDocument();
+});
+
+it("adds an expense, offering only active categories of its type and days in the month", async () => {
+  show();
+  await press("Add expense");
+  expect(within(field(/^Category/)).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose a category", "Housing"]);
+  await fillFood();
+  await press("Save");
+  await closed();
+  expect(add.mock.calls).toEqual([[food, expect.any(String)]]);
+  expect(await screen.findByRole("heading", { name: "Food" })).toBeInTheDocument();
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("does not send an incomplete item or an amount the currency cannot have", async () => {
+  show();
+  await press("Add income");
+  await press("Save");
+  expect(field(/^Name/)).toBeInvalid();
+  await type(/^Name/, "Pay");
+  await userEvent.selectOptions(field(/^Category/), "Salary");
+  await type(/^Amount/, "10.005");
+  await press("Save");
+  expect(await screen.findByText(/at most 2 decimal places/)).toBeInTheDocument();
+  await type(/^Amount/, "10");
+  await press("Save");
+  expect(await screen.findByText("Choose the expected date.")).toBeInTheDocument();
+  expect(add).not.toHaveBeenCalled();
+});
+
+it("adds one item when the answer is lost and the page is loaded again", async () => {
+  add.mockRejectedValueOnce(lost());
+  const first = show();
+  await press("Add expense");
+  await fillFood();
+  await press("Save");
+  expect(await screen.findByText(/may already be saved/)).toBeInTheDocument();
+  expect(field(/^Name/)).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  first.unmount();
+  show();
+  expect(await screen.findByLabelText(/^Name/)).toHaveValue("Food");
+  await press("Retry original request");
+  await closed();
+  expect(add.mock.calls[1]).toEqual(add.mock.calls[0]);
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("keeps the form open when the API refuses the input, and starts clean the next time", async () => {
+  add.mockRejectedValueOnce(new ApiError(400, { code: "category_unavailable", message: "Category is unavailable" }));
+  show();
+  await press("Add expense");
+  await fillFood();
+  await press("Save");
+  expect(await screen.findByText("Category is unavailable")).toBeInTheDocument();
+  expect(field(/^Name/)).toHaveValue(" Food ");
+  await press("Cancel");
+  await closed();
+  await press("Add expense");
+  expect(screen.queryByText("Category is unavailable")).not.toBeInTheDocument();
+});
+
+it("edits an item from the version that was opened", async () => {
+  show();
+  await press("Edit Rent");
+  expect(field(/^Amount/)).toHaveValue("8000.5");
+  await type(/^Amount/, "9000");
+  await press("Save");
+  await closed();
+  const { type: kind, name, category_id, currency_id, expected_date, included } = rent;
+  expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, amount: "9000", expected_version: 2 }]]);
+  expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
+});
+
+it("keeps the category of an item when it is no longer active", async () => {
+  items = [{ ...rent, category_id: 3 }];
+  show();
+  await press("Edit Rent");
+  expect(field(/^Category/)).toHaveDisplayValue("Old (inactive)");
+});
+
+it("shows the current values when the item changed in another tab", async () => {
+  change.mockImplementationOnce(async () => {
+    items = [{ ...rent, version: 5, amount: "7000" }];
+    throw new ApiError(409, { code: "budget_version_conflict" });
+  });
+  show();
+  await press("Edit Rent");
+  await type(/^Amount/, "9000");
+  await press("Save");
+  await closed();
+  expect(screen.getByText(/changed in another tab/)).toBeInTheDocument();
+  expect(await screen.findByText(/MXN.7,000\.00/)).toBeInTheDocument();
+  await press("Exclude Rent");
+  expect(change).toHaveBeenLastCalledWith({ included: false, expected_version: 5 });
+});
+
+it("shows what was saved when the answer to an edit is lost", async () => {
+  const save = change.getMockImplementation()!;
+  change.mockImplementationOnce(async (json) => { await save(json); throw lost(); });
+  show();
+  await press("Edit Rent");
+  await type(/^Amount/, "9000");
+  await press("Save");
+  await closed();
+  expect(screen.getByText(/The response was lost/)).toBeInTheDocument();
+  expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
+  expect(change).toHaveBeenCalledOnce();
+});
+
+it("excludes and includes an item, which stays listed with the API's new figures", async () => {
+  show();
+  expect(await screen.findByText(/MXN.1,111\.00/)).toBeInTheDocument();
+  await press("Exclude Rent");
+  expect(await screen.findByText("Excluded")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Rent" })).toBeInTheDocument();
+  expect(screen.getByText(/MXN.111\.00/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Include Rent" })).toBeEnabled());
+  await press("Include Rent");
+  await waitFor(() => expect(screen.queryByText("Excluded")).not.toBeInTheDocument());
+});
+
+it("asks before removing, and keeps the focus on the page afterwards", async () => {
+  show();
+  await press("Remove Rent");
+  await press("Keep it");
+  await closed();
+  expect(mocks.request).not.toHaveBeenCalled();
+  await press("Remove Rent");
+  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
+  await closed();
+  expect(mocks.request.mock.calls).toEqual([["budget-items/7?expected_version=2", { method: "DELETE" }]]);
+  expect(await screen.findByText(/No expenses planned yet/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+});

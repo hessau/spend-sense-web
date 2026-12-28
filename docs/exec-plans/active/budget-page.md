@@ -82,7 +82,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 - [x] Step 1 (December 27, 2026)
 - [x] Step 2 (December 28, 2026)
 - [x] Step 3 (December 28, 2026)
-- [ ] Step 4
+- [x] Step 4 (December 28, 2026)
 - [ ] Step 5
 
 ## Surprises & Discoveries
@@ -94,6 +94,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-28 | When an edit is refused because the item changed elsewhere, its dialog closes and the list shows the current values | Merging two edits would need rules nobody agreed on. The user types the edit again | - |
 | 2026-12-28 | A new role is saved with a button, not on choosing it | With a keyboard, moving through the choices would save each one on the way | - |
 | 2026-12-28 | Load the month again when the tab is shown again, instead of using a timer for midnight | It also picks up changes made in other tabs. A tab left in view past midnight moves on at the next action | - |
 | 2026-12-28 | With no account that can have a role, setup only offers to add one | Without money there is nothing to plan with | - |
