@@ -34,7 +34,7 @@ Each step is its own PR, built on slice 5's. The API's PRs merge and deploy firs
 ## Progress
 
 - [x] Step 1 (December 28, 2026)
-- [ ] Step 2
+- [x] Step 2 (December 28, 2026)
 
 ## Surprises & Discoveries
 

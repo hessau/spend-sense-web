@@ -5,6 +5,8 @@ import { PageHeader } from "@spendsense/financial-components";
 import { Empty, ResourceState } from "../../../components/finance/shared";
 import { ApiError } from "../../../lib/api/client";
 
+export const SetUpFirst = () => <Empty>Set up your budget first. Go back to this month to do it.</Empty>;
+
 /** A page reached from the budget page, which it needs to be set up first. */
 export function OtherPage({ title, description, error, reload, children }: {
   title: string;
@@ -18,7 +20,7 @@ export function OtherPage({ title, description, error, reload, children }: {
   return (
     <Stack spacing={3}>
       <PageHeader title={title} description={description} actions={<Button component={NextLink} href="/budgets">Back to this month</Button>} />
-      {setUpFirst ? <Empty>Set up your budget first. Go back to this month to do it.</Empty>
+      {setUpFirst ? <SetUpFirst />
         : error || !children ? <ResourceState error={error} reload={reload} /> : children}
     </Stack>
   );

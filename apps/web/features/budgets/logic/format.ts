@@ -11,6 +11,13 @@ export function lastDay(month: string) {
   return day.toISOString().slice(0, 10);
 }
 
+/** The month and those after it. */
+export const monthsFrom = (month: string, count: number) => Array.from({ length: count }, (_, i) => {
+  const day = noon(`${month}-01`);
+  day.setUTCMonth(day.getUTCMonth() + i);
+  return day.toISOString().slice(0, 7);
+});
+
 export function useBudgetFormat() {
   const { currencies } = useFinance();
   const { locale } = useFinancialFormatting();
