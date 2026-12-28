@@ -26,7 +26,7 @@ export function MonthEnd({ budget: { month, timezone }, stale, reload }: { budge
         {ended ? `${format.month(month)} has ended. These are its last figures.` : `This month ends on ${format.day(lastDay(month))}.`}
       </Typography>
       {/* The button goes away with the month, so the focus moves to the line. */}
-      {ended ? <Button disabled={stale} onClick={() => { line.current?.focus(); reload(); }}>Show {format.month(now)}</Button> : null}
+      {ended ? <Button disabled={stale} sx={{ ml: -2 }} onClick={() => { line.current?.focus(); reload(); }}>Show {format.month(now)}</Button> : null}
     </Box>
   );
 }
