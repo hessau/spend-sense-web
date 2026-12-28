@@ -59,7 +59,7 @@ it("reads the settings and the month", async () => {
 
 it("reads the months ahead and the earlier ones", async () => {
   for (const [run, call, value, expected] of [
-    [() => budgetApi.outlook(), "GET budget-outlook", { months: [{ month: "2027-02", figures: [] }] }, [{ month: "2027-02", figures: [] }]],
+    [() => budgetApi.outlook(), "GET budget-outlook", { months: [], closing_pending: false }, { months: [], closing_pending: false }],
     [() => budgetApi.pastMonths(), "GET budgets", [{ month: "2026-12" }], ["2026-12"]],
     [() => budgetApi.results("2026-12"), "GET budgets/2026-12/results", { month: "2026-12" }, { month: "2026-12" }],
   ] as const) {

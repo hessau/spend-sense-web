@@ -7776,15 +7776,25 @@
           "data": {
             "type": "object",
             "required": [
+              "closing_pending",
+              "roles_missing",
               "months"
             ],
             "properties": {
+              "closing_pending": {
+                "type": "boolean",
+                "description": "A card has a bill to close, so its newer purchases are missing from every month."
+              },
               "months": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/OutlookMonth"
                 },
                 "description": "The months after the current one, in order."
+              },
+              "roles_missing": {
+                "type": "boolean",
+                "description": "Some account has no role in this month yet, so its money is not counted."
               }
             }
           }
@@ -9273,15 +9283,25 @@
       "OutlookResponse": {
         "type": "object",
         "required": [
+          "closing_pending",
+          "roles_missing",
           "months"
         ],
         "properties": {
+          "closing_pending": {
+            "type": "boolean",
+            "description": "A card has a bill to close, so its newer purchases are missing from every month."
+          },
           "months": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OutlookMonth"
             },
             "description": "The months after the current one, in order."
+          },
+          "roles_missing": {
+            "type": "boolean",
+            "description": "Some account has no role in this month yet, so its money is not counted."
           }
         }
       },
