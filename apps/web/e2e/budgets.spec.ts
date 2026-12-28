@@ -50,7 +50,8 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
   test.slow();
   const currency = (await api<Currency[]>(page, "currencies"))[0]!;
   const type = (await api<AccountType[]>(page, "account-types")).find((t) => t.category === "transactional")!;
-  const category = (await api<Category[]>(page, "categories")).find((c) => c.type === "expense" && c.status === "active")!;
+  // Other tests turn off the categories they add.
+  const category = (await api<Category[]>(page, "categories")).find((c) => c.type === "expense" && c.is_system)!;
   const account = await api<AccountResponse>(page, "accounts", {
     name: unique("budget"), account_type_id: type.id,
     currencies: [{ currency_id: currency.id, is_primary: true, opening_balance: "5000" }],
