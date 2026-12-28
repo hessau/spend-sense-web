@@ -20,7 +20,7 @@ const figures = (currency_id: number, currency_code: string, projected_money_lef
 });
 const forecast: MonthBudget = {
   month: "2027-01", timezone: "America/Mexico_City", saved: false, version: null, cards: [], items: [], unfinished_items: [], repeating_items: [],
-  figures: [figures(1, "MXN", "21500.5"), figures(2, "USD", "-40")],
+  figures: [figures(1, "MXN", "21500.5"), { ...figures(2, "USD", "-40"), health: "needs_reserve" }],
   accounts: [{ account_id: 1, name: "Wallet", role: "available", balances: [] }],
 };
 const zones = [
@@ -150,7 +150,12 @@ it("shows a forecast for each currency and saves nothing by looking", async () =
   const pesos = within(screen.getByRole("region", { name: "Figures in MXN" }));
   expect(pesos.getAllByRole("definition").map((node) => node.textContent!.replace(/\s/g, " "))).toEqual(
     ["MXN 21,500.50", "MXN 20,000.00", "MXN 10,000.50", "MXN 8,500.00", "MXN 1,000.00"]);
-  expect(within(screen.getByRole("region", { name: "Figures in USD" })).getByText(/-USD.40\.00/)).toBeInTheDocument();
+  expect(pesos.getByText("Covers the plan")).toBeInTheDocument();
+  const dollars = within(screen.getByRole("region", { name: "Figures in USD" }));
+  expect(dollars.getByText(/-USD.40\.00/)).toBeInTheDocument();
+  expect(dollars.getByText("Needs your reserve")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Next months" })).toHaveAttribute("href", "/budgets/outlook");
+  expect(screen.getByRole("link", { name: "Past months" })).toHaveAttribute("href", "/budgets/past");
   expect(save).not.toHaveBeenCalled();
 });
 

@@ -2,6 +2,7 @@ import { Box, Stack, Typography } from "@mui/material";
 import { Empty, Panel } from "../../../components/finance/shared";
 import type { BudgetFigures } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
+import { HealthChip } from "./health";
 
 export const amountStyle = { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" } as const;
 
@@ -15,6 +16,7 @@ export function Figures({ figures }: { figures: BudgetFigures[] }) {
         <Panel key={f.currency_id}>
           <Stack component="section" spacing={2} aria-label={`Figures in ${f.currency_code}`}>
             <Typography component="h2" variant="h6">{f.currency_code}</Typography>
+            <div><HealthChip health={f.health} /></div>
             <Stack component="dl" spacing={1.5} sx={{ m: 0, "& dd": { m: 0 } }}>
               <div>
                 <Typography component="dt" color="text.secondary">Projected money left at the end of the month</Typography>
