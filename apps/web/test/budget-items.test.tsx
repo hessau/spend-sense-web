@@ -209,6 +209,17 @@ it("asks for the currency the first time, and then starts with the one used last
   expect(field(/^Currency/)).toHaveValue("2");
 });
 
+it("still adds an item when the browser blocks its storage for the currency", async () => {
+  const blocked = vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new DOMException("Blocked", "SecurityError"); });
+  show();
+  await press("Add expense");
+  await fillFood();
+  await press("Save");
+  await closed();
+  expect(add).toHaveBeenCalledOnce();
+  blocked.mockRestore();
+});
+
 it("edits an item from the version that was opened", async () => {
   show();
   await press("Edit Rent");
