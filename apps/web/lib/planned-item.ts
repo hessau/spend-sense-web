@@ -19,6 +19,7 @@ export function plannedItem(params: Pick<URLSearchParams, "get">, categories: Ca
   return {
     id,
     name: params.get("description") || "",
+    type: params.get("type"),
     amount: params.get("amount") || "",
     currency_id: Number(params.get("currency_id")) || 0,
     category_id: category?.id,
