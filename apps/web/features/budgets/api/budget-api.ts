@@ -1,4 +1,5 @@
 import { data, request } from "../../../lib/api/browser";
+import type { TimezoneOption } from "../../../lib/api/models";
 import type {
   AccountRole,
   BudgetSettings,
@@ -16,6 +17,7 @@ const create = <T>(path: string, json: unknown, key: string) =>
 
 // Changes send the version they are based on. The API refuses them if it is no longer the latest.
 export const budgetApi = {
+  timezones: () => data<TimezoneOption[]>("timezones"),
   settings: () => data<BudgetSettings>("budget-settings"),
   setUp: (input: SetUpBudgets, key: string) => create<SavedMonth>("budget-settings", input, key),
   startMonth: (input: StartMonth, key: string) => create<SavedMonth>("budgets", input, key),

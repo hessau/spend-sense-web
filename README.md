@@ -47,6 +47,7 @@ The login page explains missing configuration. Finance routes require a session.
 - `/accounts`, `/accounts/new`, `/accounts/:id`, `/accounts/:id/edit`: filters, metadata, balances, recent history, account status changes, currency addition/reactivation/deactivation and primary-currency changes.
 - `/categories`: personal category create/edit/lifecycle controls and immutable system categories.
 - `/transactions`, `/transactions/new`, `/transactions/:id`: combined filters, pagination, details, income/expense/adjustment forms and confirmed deletion. Transfer movements resolve to their whole transfer for details and mutations.
+- `/budgets`: this month's budget. Set up once, then start each month; before that, its figures are a forecast. It is not in the menu until payments can be linked.
 - `/transfers/new`: same/cross-currency transfer review, exact amounts and rate, duplicate-submit protection and unknown-outcome recovery.
 - `/settings`: read-only completed profile.
 
