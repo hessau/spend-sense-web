@@ -1,7 +1,7 @@
 # Budget page: this month's plan
 
 **Status:** Building; agreed on December 27, 2026
-**Updated:** December 27, 2026
+**Updated:** December 28, 2026
 
 ## Purpose
 
@@ -80,7 +80,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 ## Progress
 
 - [x] Step 1 (December 27, 2026)
-- [ ] Step 2
+- [x] Step 2 (December 28, 2026)
 - [ ] Step 3
 - [ ] Step 4
 - [ ] Step 5
@@ -94,6 +94,8 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-28 | Load the month again when the tab is shown again, instead of using a timer for midnight | It also picks up changes made in other tabs. A tab left in view past midnight moves on at the next action | - |
+| 2026-12-28 | With no account that can have a role, setup only offers to add one | Without money there is nothing to plan with | - |
 | 2026-12-27 | Choose no account role in advance | A wrong guess would change the figures without the user noticing | - |
 
 ## Outcomes & Retrospective

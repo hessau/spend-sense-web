@@ -1,0 +1,52 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Stack } from "@mui/material";
+import { PageHeader } from "@spendsense/financial-components";
+import { ErrorNotice, ResourceState, useResource } from "../../../components/finance/shared";
+import { refreshFinancialResources } from "../../../lib/financial-refresh";
+import { budgetApi } from "../api/budget-api";
+import type { MonthBudget } from "../api/models";
+import { explain } from "../logic/explain";
+import { useBudgetFormat } from "../logic/format";
+import { Figures } from "./figures";
+import { SetupView } from "./setup";
+import { StartMonthView } from "./start-month";
+
+/** The API decides which month it is. There is none until budgets are set up. */
+async function load(): Promise<{ month?: MonthBudget }> {
+  const { current_month } = await budgetApi.settings();
+  return current_month ? { month: await budgetApi.month(current_month) } : {};
+}
+
+export function BudgetScreen() {
+  const budget = useResource(load, [], [], true);
+  const [notice, setNotice] = useState<unknown>();
+  const format = useBudgetFormat();
+  const { reload } = budget;
+  // The month may have ended, or changed in another tab, while this one was hidden.
+  useEffect(() => {
+    const shown = () => { if (document.visibilityState === "visible") reload(); };
+    document.addEventListener("visibilitychange", shown);
+    return () => document.removeEventListener("visibilitychange", shown);
+  }, [reload]);
+  function finish(error?: unknown) {
+    setNotice(error ? explain(error) : undefined);
+    // The refusal may be about an account or category that changed elsewhere.
+    if (error) refreshFinancialResources(["accounts", "categories"]);
+    reload();
+  }
+  const month = budget.value?.month;
+  const view = { stale: budget.stale, finish };
+  return (
+    <Stack spacing={3}>
+      <PageHeader title="Budget" eyebrow={month && format.month(month.month)}
+        description="See how much money should be left at the end of the month. Plans do not move money." />
+      <ErrorNotice error={notice} />
+      {!budget.value || budget.error ? <ResourceState error={budget.error} reload={reload} /> : null}
+      {!budget.value ? null
+        : !month ? <SetupView {...view} />
+        : month.saved ? <Figures figures={month.figures} />
+        : <StartMonthView key={month.month} budget={month} {...view} />}
+    </Stack>
+  );
+}
