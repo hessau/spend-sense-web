@@ -1,0 +1,101 @@
+# Budget page: this month's plan
+
+**Status:** Building; agreed on December 27, 2026
+**Updated:** December 27, 2026
+
+## Purpose
+
+The user can open `/budgets`, plan the current month, and see how much money should be left at the end of it. This is the last step of budget slice 1. The API side is finished: `docs/exec-plans/active/budget-this-month.md` in the API project.
+
+## Scope
+
+**Included:** first-time setup, starting a month, the month's figures, account roles, card payments due, and one-time income and expenses.
+
+**Not included:** a menu entry (it comes with slice 2, because until payments can be linked, a paid expense counts twice), linking payments, recurring items, other months, budget health, a dashboard summary, and changing the time zone after setup.
+
+## What the user sees
+
+`/budgets` shows one of three views. The API decides which one.
+
+**1. Setup**, when budgets were never set up
+
+- Time zone, suggested from the browser.
+- A role for each account that is not a credit card, each with one line saying what it does. Nothing is chosen in advance.
+- One button: **Start budgeting**.
+- With no accounts yet, a link to add one.
+
+**2. Not started**, when this month has no budget
+
+- The month's figures, labeled **Forecast · not saved**.
+- **Start this month** copies last month's roles and asks only about new accounts.
+
+**3. This month**, from top to bottom
+
+| Part | Contents |
+| --- | --- |
+| Figures, one group for each currency | **Projected money left** (largest), available now, income still expected, remaining commitments. Reserve is shown apart, marked as not included |
+| Income, then expenses | Name, category, date and amount. Each can be edited, included or excluded, and removed |
+| Card payments due | Amount for each card. If a bill needs closing, it says newer purchases are missing |
+| Accounts | Balances and role, which can be changed. An account without a role says its money is not counted |
+
+- Excluded items stay in the list with the label **Excluded**, not only a different color.
+- Adding and editing use one dialog, full screen on phones. Removing asks first.
+- The page says that plans do not move money.
+
+## How it behaves
+
+- Every figure comes from the API. The page adds up nothing.
+- After each change, the page loads the month again.
+- Setup, starting a month and adding an item keep the original request in the tab until its result is known, so a lost response cannot save it twice. This uses `lib/financial-operations.ts`, as transactions do.
+- Changes send the version they are based on. If something changed elsewhere, the page loads the current values and asks the user to try again.
+- If an edit's response is lost, the page loads the month again to show what was saved.
+- If the month ends while the page is open, it moves to the new month.
+
+## Steps
+
+Each step is its own PR, under 800 changed lines, built on the one before. The code goes in `apps/web/features/budgets`, with `screens`, `api` and `logic`, as in the [frontend refactor](frontend-refactor.md).
+
+1. **Connection:** let the server boundary pass the eight budget routes, and add the API calls and types. Protected (`apps/web/app/api`), so it needs the owner's approval.
+2. **Setup and starting a month:** the page and its first two views.
+3. **This month:** figures, card payments and account roles.
+4. **Items:** add, edit, include or exclude, and remove.
+5. **Browser test:** one Playwright test of the whole flow. Protected (`apps/web/e2e`), so it needs the owner's approval.
+
+## How we know it works
+
+| Situation | Expected result |
+| --- | --- |
+| First visit | Setup; it cannot be sent until every account has a role |
+| Setup's response is lost, then retried | One setup, and the month opens |
+| Month not started | Forecast label; nothing is saved by looking |
+| MXN and USD accounts | Two separate groups of figures |
+| An expense is excluded | It stays listed as excluded, and the figures are the API's new ones |
+| Adding an item is retried after a lost response | One item |
+| An item changed in another tab | The edit is refused and the current values appear |
+| A card bill waits to be closed | The page says newer purchases are missing |
+| A phone screen, and keyboard only | Every amount and action can be reached |
+
+Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of the plan in both projects. The browser test needs a running API with a throwaway database and a test user the owner signs in. Also at the end, try the budget migration on a database that already has data.
+
+## Progress
+
+- [x] Step 1 (December 27, 2026)
+- [ ] Step 2
+- [ ] Step 3
+- [ ] Step 4
+- [ ] Step 5
+
+## Surprises & Discoveries
+
+- The import rule between features does not exist yet; it is part of the refactor's first slice. Until then, reviews check that budgets import no other feature.
+
+## Decision Log
+
+| Date | Decision | Why | Replaces |
+| --- | --- | --- | --- |
+| 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-27 | Choose no account role in advance | A wrong guess would change the figures without the user noticing | - |
+
+## Outcomes & Retrospective
+
+To be filled in when done.
