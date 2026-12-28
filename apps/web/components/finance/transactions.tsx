@@ -327,10 +327,13 @@ export function TransactionForm({
   const [budgetItem] = useState(recovered ? recovered.payload.budget_item_id : planned?.id);
   const holdsPlanned = (a: (typeof accounts)[number]) =>
     a.currencies.some((c) => c.currency_id === planned?.currency_id && c.status === "active");
+  // A card has its own form, only for purchases and only when card pages are on.
+  const fitsPlanned = (a: (typeof accounts)[number]) =>
+    !isCard(a) || (cardsEnabled && planned?.type === "expense");
   const first =
     initial?.account_id ||
     Number(params.get("account_id")) ||
-    available.find(holdsPlanned)?.id ||
+    available.find((a) => holdsPlanned(a) && fitsPlanned(a))?.id ||
     available[0]?.id ||
     0;
   const [type, setType] = useState<string>(
@@ -377,7 +380,7 @@ export function TransactionForm({
   const back = safeReturn(params.get("returnTo"));
   if (account && isCard(account) && cardsEnabled && type === "expense") return <CardPurchaseForm key={`${account.id}:${transaction?.id || "new"}`} account={account} transaction={transaction} onAccount={setAccount} onType={setType} />;
   if (account && isCard(account) && !cardsEnabled) return <Alert severity="info">Card purchases are not available yet.</Alert>;
-  if (account && isCard(account) && type !== "expense") return <Stack spacing={2}><Alert severity="info">Use a card purchase or incoming payment. Card income and balance corrections require an approved correction flow.</Alert><Button onClick={() => setType("expense")}>Add purchase</Button><Button href={`/accounts/${account.id}`}>Back to card</Button></Stack>;
+  if (account && isCard(account) && type !== "expense") return <Stack spacing={2}><Alert severity="info">Use a card purchase or incoming payment. Card income and balance corrections require an approved correction flow.</Alert>{planned ? null : <Button onClick={() => setType("expense")}>Add purchase</Button>}<Button href={`/accounts/${account.id}`}>Back to card</Button></Stack>;
   if (!available.length && !initial)
     return (
       <Empty>
@@ -541,7 +544,7 @@ export function TransactionForm({
                   );
                 }}
                 required
-                options={available}
+                options={planned ? available.filter(fitsPlanned) : available}
               />
               <Select
                 label="Currency"

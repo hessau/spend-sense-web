@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { SpendSenseProvider } from "@spendsense/financial-components";
 import type { ReactNode } from "react";
 import { CardOverviewView, InstallmentDetailView, StatementDetailView } from "../components/finance/credit-cards/views";
+import { TransactionForm } from "../components/finance/transactions";
 import { CardPurchaseForm } from "../components/finance/credit-cards/purchase";
 import { useCardOperation, useLimitChange } from "../components/finance/credit-cards/operation";
 import { CardGate, StatementScreen } from "../components/finance/credit-cards/screens";
@@ -240,6 +241,35 @@ async function fillPurchase() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
 }
 describe("card purchase warnings", () => {
+  const planned = (fields: object) => new URLSearchParams(recordHref(
+    { id: 5, name: "Laptop", type: "expense", amount: "900", currency_id: 1, category_id: 2, ...fields }).split("?")[1]);
+  it("does not name another planned item while the original purchase is unresolved", async () => {
+    mocks.params = planned({});
+    mocks.data.mockRejectedValueOnce(new ApiError(0, { code: "network_error" }));
+    purchase();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
+    await screen.findByText(/Original purchase: Laptop/);
+    cleanup();
+    mocks.params = planned({ id: 6, name: "Chair" });
+    purchase();
+    await screen.findByText(/Original purchase: Laptop/);
+    expect(screen.queryByText(/“Chair”/)).not.toBeInTheDocument();
+    expect(screen.getByText(/linked to a planned item/)).toBeInTheDocument();
+  });
+  it.each([
+    ["planned income", { type: "income" }, true],
+    ["a planned expense when card pages are off", {}, false],
+  ])("does not offer a card for %s", async (_, fields, enabled) => {
+    mocks.enabled = enabled;
+    mocks.params = planned(fields);
+    show(<TransactionForm />);
+    const accounts = screen.getByRole("combobox", { name: "Account" });
+    expect(accounts).toHaveTextContent("Cash");
+    await userEvent.click(accounts);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Cash"]);
+  });
   it("starts filled in for a planned item, and sends the item with the purchase", async () => {
     mocks.params = new URLSearchParams(recordHref({ id: 5, name: "Laptop", type: "expense", amount: "900", currency_id: 1, category_id: 2 }).split("?")[1]);
     purchase();
