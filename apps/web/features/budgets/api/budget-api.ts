@@ -8,7 +8,7 @@ import type {
   MonthBudget,
   MonthResults,
   NewLink,
-  OutlookMonth,
+  Outlook,
   SavedItem,
   SavedMonth,
   SetUpBudgets,
@@ -28,7 +28,7 @@ export const budgetApi = {
   startMonth: (input: StartMonth, key: string) => create<SavedMonth>("budgets", input, key),
   month: (month: string) => data<MonthBudget>(`budgets/${month}`),
   /** The six months after the current one. */
-  outlook: async () => (await data<{ months: OutlookMonth[] }>("budget-outlook")).months,
+  outlook: () => data<Outlook>("budget-outlook"),
   /** The earlier months that were started, newest first. */
   pastMonths: async () => (await data<{ month: string }[]>("budgets")).map(({ month }) => month),
   results: (month: string) => data<MonthResults>(`budgets/${month}/results`),

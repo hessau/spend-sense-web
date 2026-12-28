@@ -210,6 +210,9 @@ it("says that the month has ended without asking the API, and moves on only when
   month = forecast;
   show();
   expect(await screen.findByText(/This month ends on 31/)).toBeInTheDocument();
+  // The line can be there a moment before its timer is.
+  await act(async () => {});
+  expect(vi.getTimerCount()).toBeGreaterThan(0);
   const requests = mocks.data.mock.calls.length;
   act(() => { vi.advanceTimersByTime(60_000); });
   expect(screen.getByText(/This month ends on 31/)).toBeInTheDocument();
