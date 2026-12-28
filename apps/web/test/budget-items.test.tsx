@@ -39,7 +39,7 @@ beforeEach(() => {
   });
   mocks.request.mockReset().mockImplementation(async () => { items = items.filter((item) => item.id !== 7); });
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { method: string; json: BudgetItem; headers: Record<string, string> }) => {
-    if (path === `budgets/${month}/items`) return add(options!.json, options!.headers["Idempotency-Key"]);
+    if (/^budgets\/.*\/items$/.test(path)) return add(options!.json, options!.headers["Idempotency-Key"]);
     if (path === "budget-items/7") return change(options!.json);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: month };
     // The API's figure, not a sum made by the page.
@@ -53,6 +53,8 @@ afterEach(cleanup);
 const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><BudgetScreen /></SpendSenseProvider>);
 const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 const field = (name: RegExp) => screen.getByLabelText(name);
+// Buttons ignore clicks, but keep the focus, while the current values load.
+const ready = (name: string) => waitFor(() => expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "false"));
 const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 async function type(name: RegExp, text: string) {
   await userEvent.clear(field(name));
@@ -137,6 +139,39 @@ it("keeps the form open when the API refuses the input, and starts clean the nex
   expect(screen.queryByText("Category is unavailable")).not.toBeInTheDocument();
 });
 
+it("says why when a retry after loading the page again is refused", async () => {
+  add.mockRejectedValueOnce(lost()).mockRejectedValueOnce(new ApiError(400, { code: "category_unavailable", message: "Category is unavailable" }));
+  const first = show();
+  await press("Add expense");
+  await fillFood();
+  await press("Save");
+  await screen.findByText(/may already be saved/);
+  first.unmount();
+  show();
+  await press("Retry original request");
+  expect(await screen.findByText("Category is unavailable")).toBeInTheDocument();
+  expect(field(/^Name/)).toHaveValue("Food");
+  expect(field(/^Name/)).toBeEnabled();
+});
+
+it("can still find out about an item whose month ended before the answer arrived", async () => {
+  add.mockRejectedValueOnce(lost());
+  const first = show();
+  await press("Add expense");
+  await fillFood();
+  await press("Save");
+  await screen.findByText(/may already be saved/);
+  first.unmount();
+  month = "2027-02";
+  show();
+  add.mockRejectedValueOnce(new ApiError(409, { code: "budget_month_not_current" }));
+  await press("Retry original request");
+  await closed();
+  expect(screen.getByText(/month has ended/)).toBeInTheDocument();
+  expect(mocks.data.mock.calls.filter(([path]) => /items$/.test(path)).map(([path]) => path)).toEqual(["budgets/2027-01/items", "budgets/2027-01/items"]);
+  expect(sessionStorage).toHaveLength(0);
+});
+
 it("edits an item from the version that was opened", async () => {
   show();
   await press("Edit Rent");
@@ -147,6 +182,7 @@ it("edits an item from the version that was opened", async () => {
   const { type: kind, name, category_id, currency_id, expected_date, included } = rent;
   expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, amount: "9000", expected_version: 2 }]]);
   expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit Rent" })).toHaveFocus();
 });
 
 it("keeps the category of an item when it is no longer active", async () => {
@@ -168,6 +204,7 @@ it("shows the current values when the item changed in another tab", async () => 
   await closed();
   expect(screen.getByText(/changed in another tab/)).toBeInTheDocument();
   expect(await screen.findByText(/MXN.7,000\.00/)).toBeInTheDocument();
+  await ready("Exclude Rent");
   await press("Exclude Rent");
   expect(change).toHaveBeenLastCalledWith({ included: false, expected_version: 5 });
 });
@@ -192,7 +229,8 @@ it("excludes and includes an item, which stays listed with the API's new figures
   expect(await screen.findByText("Excluded")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Rent" })).toBeInTheDocument();
   expect(screen.getByText(/MXN.111\.00/)).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Include Rent" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Include Rent" })).toHaveFocus();
+  await ready("Include Rent");
   await press("Include Rent");
   await waitFor(() => expect(screen.queryByText("Excluded")).not.toBeInTheDocument());
 });

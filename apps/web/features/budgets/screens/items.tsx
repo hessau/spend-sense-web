@@ -24,10 +24,11 @@ export function Items({ budget, stale, change, finish }: {
   const { categories } = useFinance();
   const format = useBudgetFormat();
   const [asked, setAsked] = useState<ItemType>();
-  const adding = useCreate<ItemFields>(`budget:item:${budget.month}`, (item, key) => budgetApi.addItem(budget.month, item, key),
+  // The month goes with the item, so that a lost answer can still be found out after the month ends.
+  const adding = useCreate<{ month: string; item: ItemFields }>("budget:item", ({ month, item }, key) => budgetApi.addItem(month, item, key),
     (error) => { setAsked(undefined); finish(error); });
   // An addition whose outcome is still unknown opens by itself, so that it can be retried.
-  const add = asked ?? adding.original?.type;
+  const add = asked ?? adding.original?.item.type;
   const [edit, setEdit] = useState<BudgetItem>();
   const [problem, setProblem] = useState<unknown>();
   const [remove, setRemove] = useState<BudgetItem>();
@@ -35,6 +36,8 @@ export function Items({ budget, stale, change, finish }: {
   const removedFrom = useRef<HTMLElement | null>(null);
   const headings = useRef<Partial<Record<ItemType, HTMLElement | null>>>({});
   const disabled = stale || change.busy;
+  // Unlike `disabled`, this keeps the focus on the button while the current values load.
+  const action = (run: () => void) => ({ "aria-disabled": disabled, onClick: () => { if (!disabled) run(); } });
 
   async function saveEdit(item: BudgetItem, fields: ItemFields) {
     setProblem(undefined);
@@ -58,7 +61,7 @@ export function Items({ budget, stale, change, finish }: {
               <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "center" }}>
                 <Typography component="h2" variant="h6" id={`budget-${type}`} tabIndex={-1} sx={{ outline: "none" }}
                   ref={(node: HTMLElement | null) => { headings.current[type] = node; }}>{title}</Typography>
-                <Button variant="outlined" disabled={disabled} onClick={() => { adding.clear(); setAsked(type); }}>{addLabel}</Button>
+                <Button variant="outlined" {...action(() => { adding.clear(); setAsked(type); })}>{addLabel}</Button>
               </Stack>
               {items.length ? null : <Typography color="text.secondary">{empty}</Typography>}
               {items.map((item) => (
@@ -74,13 +77,13 @@ export function Items({ budget, stale, change, finish }: {
                     {item.included ? null : <Chip size="small" label="Excluded" />}
                   </Stack>
                   <Stack direction="row" spacing={2} sx={{ ml: -2 }}>
-                    <Button disabled={disabled} aria-label={`Edit ${item.name}`} onClick={() => { setProblem(undefined); setEdit(item); }}>Edit</Button>
-                    <Button disabled={disabled} aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
-                      onClick={() => void change.run(() => budgetApi.changeItem(item, { included: !item.included }))}>
+                    <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
+                    <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
+                      {...action(() => void change.run(() => budgetApi.changeItem(item, { included: !item.included })))}>
                       {item.included ? "Exclude" : "Include"}
                     </Button>
-                    <Button color="error" disabled={disabled} aria-label={`Remove ${item.name}`}
-                      onClick={() => { setRemove(item); setConfirming(true); }}>Remove</Button>
+                    <Button color="error" aria-label={`Remove ${item.name}`}
+                      {...action(() => { setRemove(item); setConfirming(true); })}>Remove</Button>
                   </Stack>
                 </Box>
               ))}
@@ -88,9 +91,9 @@ export function Items({ budget, stale, change, finish }: {
           </Panel>
         );
       })}
-      {add ? <ItemDialog budget={budget} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original}
+      {add ? <ItemDialog budget={budget} month={adding.original?.month} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original?.item}
         busy={adding.busy} locked={!!adding.original} error={adding.error}
-        onSubmit={(fields) => void adding.submit(fields)} onClose={() => setAsked(undefined)} /> : null}
+        onSubmit={(item) => { setAsked(add); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
       {edit ? <ItemDialog budget={budget} title={`Edit ${edit.name}`} type={edit.type} values={edit}
         busy={change.busy} error={problem}
         onSubmit={(fields) => void saveEdit(edit, fields)} onClose={() => setEdit(undefined)} /> : null}

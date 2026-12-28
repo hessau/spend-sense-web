@@ -8,8 +8,10 @@ import type { BudgetItem, ItemFields, ItemType, MonthBudget } from "../api/model
 import { lastDay } from "../logic/format";
 
 /** One form for adding and editing. Mount it when it opens, so that it starts from the given values. */
-export function ItemDialog({ budget, title, type: firstType, values, busy, locked = false, error, onSubmit, onClose }: {
+export function ItemDialog({ budget, month = budget.month, title, type: firstType, values, busy, locked = false, error, onSubmit, onClose }: {
   budget: MonthBudget;
+  /** The original request can belong to a month that has ended. */
+  month?: string;
   title: string;
   type: ItemType;
   values?: ItemFields | BudgetItem;
@@ -72,7 +74,7 @@ export function ItemDialog({ budget, title, type: firstType, values, busy, locke
               <Field label="Amount" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)}
                 helperText={`Up to ${decimals} decimal places`} />
               <DatePicker label="Expected date" required value={date} onChange={setDate} disabled={busy || locked}
-                min={`${budget.month}-01`} max={lastDay(budget.month)} helperText="A day in this month" />
+                min={`${month}-01`} max={lastDay(month)} helperText="A day in this month" />
             </Stack>
           </Validation>
         </DialogContent>
