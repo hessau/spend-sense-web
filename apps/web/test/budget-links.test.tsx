@@ -168,17 +168,21 @@ const late: BudgetItem = { ...partly, id: 4, version: 3, expected_date: "2026-12
 
 it("carries over what the last month left, apart from this month's item of the same name", async () => {
   unfinished = [late];
-  carry.mockImplementation(async () => { items = [rent, { ...late, name: "Old rent", expected_date: "2027-01-10" }]; unfinished = []; });
+  carry.mockImplementation(async () => { items = [rent, { ...late, expected_date: "2027-01-10" }]; unfinished = []; });
   show();
   const left = within(await screen.findByRole("region", { name: "Left from diciembre de 2026" }));
   expect(left.getByRole("heading", { name: "Rent" })).toBeInTheDocument();
   // What is left of it, not the whole plan.
   expect(left.getByText(/^MXN.3,111\.00$/)).toBeInTheDocument();
   await press("Carry over Rent (diciembre de 2026)");
-  expect(await screen.findByRole("heading", { name: "Old rent" })).toBeInTheDocument();
+  // Both are called the same now, so the date tells their buttons apart.
+  expect(await screen.findAllByRole("heading", { name: "Rent" })).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Edit Rent (15 ene)" })).toBeInTheDocument();
   expect(carry.mock.calls).toEqual([[{ expected_version: 3 }]]);
   expect(screen.queryByRole("region", { name: /^Left from/ })).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+  await press("Remove Rent (10 ene)");
+  expect(await screen.findByRole("dialog", { name: "Remove “Rent (10 ene)”?" })).toBeInTheDocument();
 });
 
 it("says why an item could not be carried over", async () => {

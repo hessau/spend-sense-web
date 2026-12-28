@@ -26,6 +26,7 @@ const food = { id: 5, item_id: 7, item_name: "Food", item_removed: false, month:
 const lost = () => new ApiError(0, { code: "network_error" });
 let links: TransactionLinks;
 let current: string | null;
+let late: object[];
 let shown: object;
 const link = vi.fn();
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   sessionStorage.clear();
   links = { unlinked_amount: "400", links: [food] };
   current = "2027-01";
+  late = [item(3, "Home", { expected_date: "2026-12-05" })];
   shown = transaction;
   link.mockReset().mockImplementation(async () => {
     links = { unlinked_amount: "0", links: [food, { ...food, id: 6, item_id: 8, item_name: "Home", amount: "400" }] };
@@ -44,7 +46,7 @@ beforeEach(() => {
     if (path === "transactions/9/budget-links") return links;
     if (path === "budget-settings") return { setup_required: !current, timezone: null, current_month: current };
     if (path === "budgets/2027-01") return { items: [item(7, "Food"), item(8, "Home"), item(10, "Pay", { type: "income" }), item(11, "Trip", { currency_id: 2 })],
-      unfinished_items: [item(3, "Home", { expected_date: "2026-12-05" })] };
+      unfinished_items: late };
     if (options) return link(path, options.json, options.headers["Idempotency-Key"]);
     throw new Error(path);
   });
@@ -79,12 +81,14 @@ it("links what is left to an item of its type and currency", async () => {
 it("saves one link when the answer is lost and the page is loaded again", async () => {
   link.mockRejectedValueOnce(lost());
   const first = show();
-  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · diciembre de 2026");
   await press("Link to budget");
   expect(await screen.findByText(/may already be saved/)).toBeInTheDocument();
   first.unmount();
+  // It was saved, so the item is paid and no longer in the list.
+  late = [];
   show();
-  expect(await screen.findByLabelText(/^Planned item/)).toHaveDisplayValue("Home");
+  expect(await screen.findByLabelText(/^Planned item/)).toHaveDisplayValue("Home · diciembre de 2026");
   await press("Retry original request");
   await waitFor(async () => expect((await linked()).getByText(/^Home/)).toBeInTheDocument());
   expect(link.mock.calls[1]).toEqual(link.mock.calls[0]);
@@ -102,7 +106,7 @@ it("explains a refusal", async () => {
 it("removes a link, also before budgets are set up again", async () => {
   current = null;
   show();
-  await press("Unlink Food");
+  await press("Unlink Food (enero de 2027)");
   expect(await screen.findByText("Not linked to a planned item.")).toBeInTheDocument();
   expect(mocks.request.mock.calls).toEqual([["budget-links/5", { method: "DELETE" }]]);
   expect(screen.getByRole("heading", { name: "Budget" })).toHaveFocus();
