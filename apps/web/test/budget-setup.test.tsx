@@ -37,6 +37,7 @@ const started = async () => { month = { ...forecast, saved: true, version: 1 }; 
 
 beforeEach(() => {
   sessionStorage.clear();
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: new Date("2027-01-15T12:00:00Z") });
   month = undefined;
   save = vi.fn(started);
   mocks.accounts = [account(1, "Wallet"), account(2, "Savings", "savings"), account(3, "Visa", "credit"), account(4, "Old", "savings", "closed")];
@@ -48,22 +49,24 @@ beforeEach(() => {
     throw new Error(`Unexpected request: ${path}`);
   });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><BudgetScreen /></SpendSenseProvider>);
-const role = (name: string) => screen.findByRole("combobox", { name: new RegExp(`Role of ${name}`) });
+const role = async (account: string, name: string) =>
+  within(await screen.findByRole("group", { name: new RegExp(`Role of ${account}`) })).getByRole("radio", { name });
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 async function chooseRoles() {
-  await userEvent.selectOptions(await role("Wallet"), "available");
-  await userEvent.selectOptions(await role("Savings"), "reserve");
+  await userEvent.click(await role("Wallet", "Available"));
+  await userEvent.click(await role("Savings", "Reserve"));
 }
 const setup = { timezone: "America/Mexico_City", account_roles: [{ account_id: 1, role: "available" }, { account_id: 2, role: "reserve" }] };
 
 it("sets up with the browser's time zone and a role for each account that is not a card", async () => {
   show();
   expect(await screen.findByRole("combobox", { name: /Time zone/ })).toHaveValue("America/Mexico_City");
-  expect(screen.getAllByRole("combobox", { name: /Role of/ })).toHaveLength(2);
-  expect(await role("Wallet")).toHaveValue("");
+  expect(screen.getAllByRole("group", { name: /Role of/ })).toHaveLength(2);
+  // Nothing is chosen in advance.
+  for (const choice of screen.getAllByRole("radio")) expect(choice).not.toBeChecked();
   await chooseRoles();
   await press("Start budgeting");
   expect(await screen.findByRole("heading", { name: "MXN" })).toBeInTheDocument();
@@ -74,10 +77,18 @@ it("sets up with the browser's time zone and a role for each account that is not
 
 it("does not send setup until every account has a role", async () => {
   show();
-  await userEvent.selectOptions(await role("Wallet"), "available");
+  await userEvent.click(await role("Wallet", "Available"));
   await press("Start budgeting");
   expect(save).not.toHaveBeenCalled();
-  expect(await role("Savings")).toBeInvalid();
+  expect(await role("Savings", "Reserve")).toBeInvalid();
+});
+
+it("explains the roles once, when asked", async () => {
+  show();
+  await role("Wallet", "Available");
+  expect(screen.getByText(/setting aside/)).not.toBeVisible();
+  await userEvent.click(screen.getByText("What do these mean?"));
+  expect(screen.getByText(/setting aside/)).toBeVisible();
 });
 
 it("offers to add an account when none can have a role", async () => {
@@ -93,10 +104,10 @@ it("retries a lost setup with the original request, also after loading the page 
   await chooseRoles();
   await press("Start budgeting");
   expect(await screen.findByText(/may already be saved/)).toBeInTheDocument();
-  expect(await role("Wallet")).toBeDisabled();
+  expect(await role("Wallet", "Available")).toBeDisabled();
   first.unmount();
   show();
-  expect(await role("Savings")).toHaveValue("reserve");
+  expect(await role("Savings", "Reserve")).toBeChecked();
   // An expired session says nothing about the original.
   save.mockRejectedValueOnce(refused("unauthorized", 401));
   await press("Retry original request");
@@ -146,8 +157,8 @@ it("shows a forecast for each currency and saves nothing by looking", async () =
 it("starts the month and asks only about accounts without a role", async () => {
   month = { ...forecast, accounts: [...forecast.accounts, { account_id: 2, name: "Savings", role: null, balances: [] }] };
   show();
-  await userEvent.selectOptions(await role("Savings"), "excluded");
-  expect(screen.queryByRole("combobox", { name: /Wallet/ })).not.toBeInTheDocument();
+  await userEvent.click(await role("Savings", "Excluded"));
+  expect(screen.queryByRole("group", { name: /Wallet/ })).not.toBeInTheDocument();
   await press("Start this month");
   await waitFor(() => expect(screen.queryByText(/Forecast/)).not.toBeInTheDocument());
   expect(save.mock.calls).toEqual([["budgets", { month: "2027-01", account_roles: [{ account_id: 2, role: "excluded" }] }, expect.any(String)]]);
@@ -177,4 +188,23 @@ it("keeps the figures and offers to try again when loading them again fails", as
   expect(screen.getByRole("button", { name: "Start this month" })).toBeDisabled();
   await press("Try again");
   await waitFor(() => expect(screen.getByRole("button", { name: "Start this month" })).toBeEnabled());
+});
+
+it("says that the month has ended without asking the API, and moves on only when asked", async () => {
+  // The budget's time zone decides: this is already February in UTC, but not in Mexico City.
+  vi.setSystemTime(new Date("2027-02-01T05:58:30Z"));
+  month = forecast;
+  show();
+  expect(await screen.findByText(/This month ends on 31/)).toBeInTheDocument();
+  const requests = mocks.data.mock.calls.length;
+  act(() => { vi.advanceTimersByTime(60_000); });
+  expect(screen.getByText(/This month ends on 31/)).toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(60_000); });
+  expect(screen.getByText("enero de 2027 has ended. These are its last figures.")).toBeInTheDocument();
+  expect(mocks.data.mock.calls).toHaveLength(requests);
+  month = { ...forecast, month: "2027-02" };
+  await press("Show febrero de 2027");
+  expect(await screen.findByText(/This month ends on 28/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Show/ })).not.toBeInTheDocument();
+  expect(document.activeElement).toHaveTextContent(/This month ends/);
 });

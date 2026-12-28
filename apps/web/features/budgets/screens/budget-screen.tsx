@@ -9,6 +9,7 @@ import type { MonthBudget } from "../api/models";
 import { explain } from "../logic/explain";
 import { useBudgetFormat } from "../logic/format";
 import { MonthView } from "./month";
+import { MonthEnd } from "./month-end";
 import { SetupView } from "./setup";
 import { StartMonthView } from "./start-month";
 
@@ -44,6 +45,7 @@ export function BudgetScreen() {
     <Stack spacing={3}>
       <PageHeader title="Budget" eyebrow={month && format.month(month.month)}
         description="See how much money should be left at the end of the month. Plans do not move money." />
+      {month ? <MonthEnd budget={month} stale={budget.stale} reload={() => finish()} /> : null}
       <ErrorNotice error={notice} />
       {!budget.value || budget.error ? <ResourceState error={budget.error} reload={reload} /> : null}
       <Box role="status" sx={hidden}>{budget.stale && !budget.error ? "Loading the current values" : month ? "The current values are shown" : ""}</Box>
