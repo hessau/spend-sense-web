@@ -6,6 +6,7 @@ import type { OutlookMonth } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
 import { Amounts } from "./amounts";
 import { amountStyle } from "./figures";
+import { GapsNotice } from "./gaps";
 import { HealthChip } from "./health";
 import { OtherPage } from "./other-page";
 
@@ -14,8 +15,8 @@ export function OutlookScreen() {
   const outlook = useResource(budgetApi.outlook, [], ["accounts", "transactions"]);
   return (
     <OtherPage title="Next months" error={outlook.error} reload={outlook.reload}
-      description="What each month should leave, from your repeating items and the card payments already known. New card purchases and one-time items are not included.">
-      {outlook.value ? <Months months={outlook.value} /> : null}
+      description="What each month should leave, from your repeating items and the card payments already known. It leaves out new card purchases, one-time items of later months, and what you have not carried over from last month.">
+      {outlook.value ? <><GapsNotice gaps={outlook.value} /><Months months={outlook.value.months} /></> : null}
     </OtherPage>
   );
 }

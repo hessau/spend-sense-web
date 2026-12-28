@@ -8,6 +8,7 @@ import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
 import { keepCurrency } from "../logic/last-currency";
+import { itemNames } from "../logic/item-names";
 import type { useChange } from "../logic/use-change";
 import { useCreate } from "../logic/use-create";
 import { amountStyle } from "./figures";
@@ -59,6 +60,8 @@ export function Items({ budget, stale, change, finish }: {
   const removedFrom = useRef<HTMLElement | null>(null);
   const headings = useRef<Partial<Record<ItemType, HTMLElement | null>>>({});
   const disabled = stale || change.busy;
+  const names = itemNames(budget.items, format.day);
+  const nameOf = (item: BudgetItem) => names.get(item.id) ?? item.name;
   // Unlike `disabled`, this keeps the focus on the button while the current values load.
   const action = (run: () => void) => ({
     "aria-disabled": disabled, onClick: () => { if (!disabled) run(); },
@@ -118,19 +121,19 @@ export function Items({ budget, stale, change, finish }: {
                     {item.repeats ? <Chip size="small" variant="outlined" label="Repeats" /> : null}
                     {item.included ? null : <Chip size="small" label="Excluded" />}
                   </Stack>
-                  <ItemPayments item={item} action={action} onRemove={(link) => void unlink(item, link)} />
+                  <ItemPayments item={{ ...item, name: nameOf(item) }} action={action} onRemove={(link) => void unlink(item, link)} />
                   <Stack direction="row" sx={{ ml: -2, flexWrap: "wrap", columnGap: 2 }}>
-                    <Button component={NextLink} aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${item.name}`}
+                    <Button component={NextLink} aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${nameOf(item)}`}
                       href={recordHref({ ...item, amount: item.status === "paid" ? "" : item.unpaid_amount })}>
                       Record {item.type === "income" ? "income" : "payment"}
                     </Button>
-                    <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => openLink(item))}>Link transaction</Button>
-                    <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
-                    <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
+                    <Button aria-label={`Link a transaction to ${nameOf(item)}`} {...action(() => openLink({ ...item, name: nameOf(item) }))}>Link transaction</Button>
+                    <Button aria-label={`Edit ${nameOf(item)}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
+                    <Button aria-label={`${item.included ? "Exclude" : "Include"} ${nameOf(item)}`}
                       {...action(() => void change.run(() => budgetApi.changeItem(item, { included: !item.included })))}>
                       {item.included ? "Exclude" : "Include"}
                     </Button>
-                    <Button color="error" aria-label={`Remove ${item.name}`}
+                    <Button color="error" aria-label={`Remove ${nameOf(item)}`}
                       {...action(() => { setRemove(item); setConfirming(true); })}>Remove</Button>
                   </Stack>
                 </Box>
@@ -149,14 +152,15 @@ export function Items({ budget, stale, change, finish }: {
         : linked ? <LinkDialog key={linked.id} item={linked} busy={linking.busy} error={linking.error} onClose={() => setLinked(undefined)}
           onSubmit={(link) => void linking.submit({ link,
             item: { id: linked.id, name: linked.name, currency_id: linked.currency_id, currency_code: linked.currency_code } })} /> : null}
-      {edit ? <ItemDialog budget={budget} title={`Edit ${edit.name}`} type={edit.type} values={edit}
+      {edit ? <ItemDialog budget={budget} title={`Edit ${nameOf(edit)}`} type={edit.type} values={edit}
         busy={change.busy} error={problem}
         onSubmit={(fields) => void saveEdit(edit, fields)} onClose={() => setEdit(undefined)} /> : null}
       <Dialog open={confirming} onClose={() => { if (!change.busy) setConfirming(false); }} aria-labelledby="remove-item"
         slotProps={{ transition: { onExited: () => { removedFrom.current?.focus(); removedFrom.current = null; } } }}>
-        <DialogTitle id="remove-item">Remove “{remove?.name}”?</DialogTitle>
+        <DialogTitle id="remove-item">Remove “{remove && nameOf(remove)}”?</DialogTitle>
         <DialogContent>
           <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
+          {remove?.repeats ? <Typography sx={{ mt: 2 }}>It also stops repeating: later months will not get a copy. To skip only this month, exclude it instead.</Typography> : null}
           {remove?.links.length ? <Typography sx={{ mt: 2 }}>Its transactions stay linked to it. To use them for another item, unlink them first.</Typography> : null}
         </DialogContent>
         <DialogActions>

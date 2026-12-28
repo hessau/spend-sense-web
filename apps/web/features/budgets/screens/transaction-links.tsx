@@ -8,11 +8,13 @@ import { budgetApi } from "../api/budget-api";
 import type { NewLink } from "../api/models";
 import { explain } from "../logic/explain";
 import { useBudgetFormat } from "../logic/format";
+import { itemNames } from "../logic/item-names";
 import { useChange } from "../logic/use-change";
 import { useCreate } from "../logic/use-create";
 import { amountStyle } from "./figures";
 
-type Linking = { item_id: number; link: NewLink };
+// The name goes with the link, because an item that is paid can leave the list.
+type Linking = { item_id: number; item_name: string; link: NewLink };
 
 /** The planned items a transaction pays for. The API calculates what is not linked yet. */
 export function TransactionLinks({ transaction }: { transaction: { id: number; type: string; currency_id: number } }) {
@@ -25,7 +27,8 @@ export function TransactionLinks({ transaction }: { transaction: { id: number; t
     const { items, unfinished_items } = await budgetApi.month(current_month);
     // A late payment can be for an item of the month before, whose name can be in this month too.
     const late = unfinished_items.map((item) => ({ ...item, name: `${item.name} · ${format.month(item.expected_date.slice(0, 7))}` }));
-    return { ...linked, items: [...items, ...late] };
+    const names = itemNames(items, format.day);
+    return { ...linked, items: [...items.map((item) => ({ ...item, name: names.get(item.id)! })), ...late] };
   }, [id], ["transactions"], true);
   const [chosen, setChosen] = useState<number | "">("");
   const [typed, setTyped] = useState<string>();
@@ -56,7 +59,7 @@ export function TransactionLinks({ transaction }: { transaction: { id: number; t
     if (linking.original) return void linking.submit(linking.original);
     const invalid = !validAmount(amount.trim(), decimals);
     setNotice(invalid ? new Error(`Enter an amount above zero with at most ${decimals} decimal places.`) : undefined);
-    if (!invalid) void linking.submit({ item_id: Number(chosen), link: { transaction_id: id, amount: amount.trim() } });
+    if (!invalid) void linking.submit({ item_id: Number(chosen), item_name: items.find((item) => item.id === chosen)!.name, link: { transaction_id: id, amount: amount.trim() } });
   }
   return (
     <Panel>
@@ -69,7 +72,7 @@ export function TransactionLinks({ transaction }: { transaction: { id: number; t
                 <Typography sx={{ minWidth: 0 }}>{link.item_name} · {format.month(link.month)}{link.item_removed ? " (removed from the plan)" : ""}</Typography>
                 <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }}>
                   <Typography sx={amountStyle}>{show(link.amount)}</Typography>
-                  <Button aria-label={`Unlink ${link.item_name}`} disabled={busy} onClick={() => void change.run(() => budgetApi.removeLink(link.id))}>Unlink</Button>
+                  <Button aria-label={`Unlink ${link.item_name} (${format.month(link.month)})`} disabled={busy} onClick={() => void change.run(() => budgetApi.removeLink(link.id))}>Unlink</Button>
                 </Stack>
               </Stack>
             ))}
@@ -84,7 +87,8 @@ export function TransactionLinks({ transaction }: { transaction: { id: number; t
                 <Field select label="Planned item" required value={linking.original?.item_id ?? chosen} onChange={(event) => setChosen(Number(event.target.value))}
                   slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
                   <option value="" disabled>Choose an item</option>
-                  {(linking.original ? items : fitting).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  {linking.original ? <option value={linking.original.item_id}>{linking.original.item_name}</option>
+                    : fitting.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </Field>
                 <Field label="Amount to link" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setTyped(event.target.value)} />
               </Stack>

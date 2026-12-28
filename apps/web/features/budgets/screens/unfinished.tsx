@@ -50,7 +50,7 @@ export function Unfinished({ items, action, onCarry, onLink, onUnlink }: {
                   aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${label}`}>
                   Record {item.type === "income" ? "income" : "payment"}
                 </Button>
-                <Button aria-label={`Link a transaction to ${label}`} {...action(() => onLink(item))}>Link transaction</Button>
+                <Button aria-label={`Link a transaction to ${label}`} {...action(() => onLink({ ...item, name: label }))}>Link transaction</Button>
               </Stack>
             </Box>
           );

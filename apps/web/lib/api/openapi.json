@@ -7861,15 +7861,25 @@
           "data": {
             "type": "object",
             "required": [
+              "closing_pending",
+              "roles_missing",
               "months"
             ],
             "properties": {
+              "closing_pending": {
+                "type": "boolean",
+                "description": "A card has a bill to close, so its newer purchases are missing from every month."
+              },
               "months": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/OutlookMonth"
                 },
                 "description": "The months after the current one, in order."
+              },
+              "roles_missing": {
+                "type": "boolean",
+                "description": "Some account has no role in this month yet, so its money is not counted."
               }
             }
           }
@@ -8091,9 +8101,15 @@
               "currency_code",
               "health",
               "health_without",
+              "closing_pending",
+              "roles_missing",
               "months"
             ],
             "properties": {
+              "closing_pending": {
+                "type": "boolean",
+                "description": "As in GET /v1/budget-outlook: a card has a bill to close."
+              },
               "currency_code": {
                 "type": "string"
               },
@@ -8117,6 +8133,10 @@
                   "$ref": "#/components/schemas/PurchasePreviewMonth"
                 },
                 "description": "From the current month to the last payment, and never less than six months after this one."
+              },
+              "roles_missing": {
+                "type": "boolean",
+                "description": "As in GET /v1/budget-outlook: some account has no role yet."
               }
             }
           }
@@ -9402,15 +9422,25 @@
       "OutlookResponse": {
         "type": "object",
         "required": [
+          "closing_pending",
+          "roles_missing",
           "months"
         ],
         "properties": {
+          "closing_pending": {
+            "type": "boolean",
+            "description": "A card has a bill to close, so its newer purchases are missing from every month."
+          },
           "months": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OutlookMonth"
             },
             "description": "The months after the current one, in order."
+          },
+          "roles_missing": {
+            "type": "boolean",
+            "description": "Some account has no role in this month yet, so its money is not counted."
           }
         }
       },
@@ -10006,9 +10036,15 @@
           "currency_code",
           "health",
           "health_without",
+          "closing_pending",
+          "roles_missing",
           "months"
         ],
         "properties": {
+          "closing_pending": {
+            "type": "boolean",
+            "description": "As in GET /v1/budget-outlook: a card has a bill to close."
+          },
           "currency_code": {
             "type": "string"
           },
@@ -10032,6 +10068,10 @@
               "$ref": "#/components/schemas/PurchasePreviewMonth"
             },
             "description": "From the current month to the last payment, and never less than six months after this one."
+          },
+          "roles_missing": {
+            "type": "boolean",
+            "description": "As in GET /v1/budget-outlook: some account has no role yet."
           }
         }
       },

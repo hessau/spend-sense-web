@@ -117,6 +117,18 @@ it("marks an item that repeats, until the mark is taken off", async () => {
   await waitFor(() => expect(screen.queryByText("Repeats")).not.toBeInTheDocument());
 });
 
+it("says that removing an item that repeats ends it for later months", async () => {
+  items = [{ ...rent, repeats: true }];
+  show();
+  await press("Remove Rent");
+  expect(within(await screen.findByRole("dialog")).getByText(/later months will not get a copy/)).toBeInTheDocument();
+  cleanup();
+  items = [rent];
+  show();
+  await press("Remove Rent");
+  expect(within(await screen.findByRole("dialog")).queryByText(/later months/)).not.toBeInTheDocument();
+});
+
 it("does not send an incomplete item or an amount the currency cannot have", async () => {
   show();
   await press("Add income");

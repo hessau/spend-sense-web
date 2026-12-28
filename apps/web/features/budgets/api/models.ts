@@ -46,6 +46,14 @@ export type BudgetFigures = InCurrency & {
 };
 /** Whether the money covers the plan: yes, only with the reserve, or not even then. */
 export type Health = "covered" | "needs_reserve" | "short";
+/** What makes the months ahead incomplete. */
+export type Gaps = {
+  /** A card has a bill to close, so its newer purchases are missing. */
+  closing_pending: boolean;
+  /** Some account has no role yet, so its money is not counted. */
+  roles_missing: boolean;
+};
+export type Outlook = Gaps & { months: OutlookMonth[] };
 export type OutlookMonth = {
   month: string;
   figures: (InCurrency & {
@@ -58,7 +66,9 @@ export type OutlookMonth = {
   })[];
 };
 export type Purchase = { currency_id: number; amount: string; first_month: string; payments: number };
-export type PurchasePreview = InCurrency & {
+/** The API's limits, for a form that offers only what it accepts. A test compares them with its contract. */
+export const purchaseLimits = { payments: 24, monthsAhead: 12 } as const;
+export type PurchasePreview = InCurrency & Gaps & {
   /** That of the worst month. */
   health: Health;
   health_without: Health;
