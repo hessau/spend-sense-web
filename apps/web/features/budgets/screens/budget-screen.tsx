@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Box, Stack } from "@mui/material";
+import { Alert, Box, Stack } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { ErrorNotice, ResourceState, useResource } from "../../../components/finance/shared";
 import { refreshFinancialResources } from "../../../lib/financial-refresh";
@@ -25,15 +25,21 @@ const hidden = { position: "absolute", width: "1px", height: "1px", overflow: "h
 export function BudgetScreen() {
   const budget = useResource(load, [], [], true);
   const [notice, setNotice] = useState<unknown>();
+  const [news, setNews] = useState<string>();
   const format = useBudgetFormat();
   const { reload } = budget;
   // The month may have ended, or changed in another tab, while this one was hidden.
   useEffect(() => {
-    const shown = () => { if (document.visibilityState === "visible") reload(); };
+    const shown = () => {
+      if (document.visibilityState !== "visible") return;
+      refreshFinancialResources(["accounts", "categories"]);
+      reload();
+    };
     document.addEventListener("visibilitychange", shown);
     return () => document.removeEventListener("visibilitychange", shown);
   }, [reload]);
-  function finish(error?: unknown) {
+  function finish(error?: unknown, news?: string) {
+    setNews(news);
     setNotice(error ? explain(error) : undefined);
     // The refusal may be about an account or category that changed elsewhere.
     if (error) refreshFinancialResources(["accounts", "categories"]);
@@ -47,6 +53,7 @@ export function BudgetScreen() {
         description="See how much money should be left at the end of the month. Plans do not move money." />
       {month ? <MonthEnd budget={month} stale={budget.stale} reload={() => finish()} /> : null}
       <ErrorNotice error={notice} />
+      {news ? <Alert severity="info">{news}</Alert> : null}
       {!budget.value || budget.error ? <ResourceState error={budget.error} reload={reload} /> : null}
       <Box role="status" sx={hidden}>{budget.stale && !budget.error ? "Loading the current values" : month ? "The current values are shown" : ""}</Box>
       {!budget.value ? null

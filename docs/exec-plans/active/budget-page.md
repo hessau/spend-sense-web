@@ -83,7 +83,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 - [x] Step 1 (December 27, 2026)
 - [x] Step 2 (December 28, 2026)
 - [x] Step 3 (December 28, 2026)
-- [ ] Step 4
+- [x] Step 4 (December 28, 2026)
 - [ ] Step 5
 
 ## Surprises & Discoveries
@@ -95,6 +95,9 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-28 | A new item starts with the currency of the last one added in that browser. The first time, it asks if there is more than one | A wrong currency changes the figures without the user noticing | - |
+| 2026-12-28 | An added item whose answer was lost can be retried after its month ends, and the page says when it was saved there | It would otherwise be missing from the new month without a reason | - |
+| 2026-12-28 | When an edit is refused because the item changed elsewhere, its dialog closes and the list shows the current values | Merging two edits would need rules nobody agreed on. The user types the edit again | - |
 | 2026-12-28 | A new role is saved with a button, not on choosing it | With a keyboard, moving through the choices would save each one on the way | - |
 | 2026-12-28 | Roles are radio buttons, explained in one section that opens when asked | The owner wants short choices, with the detail for those who need it. A tooltip needs a pointer, which phones do not have | One line for each role |
 | 2026-12-28 | The page says by itself when the month has ended, without asking the API | A tab left open no longer shows an old month as if it were current. A wrong clock can only show the line at the wrong time | - |

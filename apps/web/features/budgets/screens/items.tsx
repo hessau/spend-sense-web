@@ -1,0 +1,126 @@
+import { useRef, useState } from "react";
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
+import { Panel } from "../../../components/finance/shared";
+import { useFinance } from "../../../components/finance/workspace";
+import { budgetApi } from "../api/budget-api";
+import type { BudgetItem, ItemFields, ItemType, MonthBudget } from "../api/models";
+import { useBudgetFormat } from "../logic/format";
+import { keepCurrency } from "../logic/last-currency";
+import type { useChange } from "../logic/use-change";
+import { useCreate } from "../logic/use-create";
+import { amountStyle } from "./figures";
+import { ItemDialog } from "./item-dialog";
+
+const lists = [
+  { type: "income", title: "Income", add: "Add income", empty: "No income planned yet." },
+  { type: "expense", title: "Expenses", add: "Add expense", empty: "No expenses planned yet. Card payments are listed below." },
+] as const;
+
+export function Items({ budget, stale, change, finish }: {
+  budget: MonthBudget;
+  stale: boolean;
+  change: ReturnType<typeof useChange>;
+  finish: (error?: unknown, news?: string) => void;
+}) {
+  const { categories, userId } = useFinance();
+  const format = useBudgetFormat();
+  const [asked, setAsked] = useState<ItemType>();
+  // The month goes with the item, so that a lost answer can still be found out after the month ends.
+  type Addition = { month: string; item: ItemFields };
+  const sent = useRef<Addition>(undefined);
+  const adding = useCreate<Addition>("budget:item", (addition, key) => {
+    sent.current = addition;
+    return budgetApi.addItem(addition.month, addition.item, key);
+  }, (error) => {
+    setAsked(undefined);
+    // It is not in the list that is shown, so say where it went.
+    const late = !error && sent.current && sent.current.month !== budget.month ? sent.current : undefined;
+    finish(error, late && `“${late.item.name}” was saved in ${format.month(late.month)}, which has ended.`);
+  });
+  // An addition whose outcome is still unknown opens by itself, so that it can be retried.
+  const add = asked ?? adding.original?.item.type;
+  const [edit, setEdit] = useState<BudgetItem>();
+  const [problem, setProblem] = useState<unknown>();
+  const [remove, setRemove] = useState<BudgetItem>();
+  const [confirming, setConfirming] = useState(false);
+  const removedFrom = useRef<HTMLElement | null>(null);
+  const headings = useRef<Partial<Record<ItemType, HTMLElement | null>>>({});
+  const disabled = stale || change.busy;
+  // Unlike `disabled`, this keeps the focus on the button while the current values load.
+  const action = (run: () => void) => ({
+    "aria-disabled": disabled, onClick: () => { if (!disabled) run(); },
+    sx: { "&[aria-disabled=true]": { opacity: 0.4, cursor: "default" } },
+  });
+
+  async function saveEdit(item: BudgetItem, fields: ItemFields) {
+    setProblem(undefined);
+    const result = await change.run(() => budgetApi.changeItem(item, fields), setProblem);
+    if (result !== "invalid") setEdit(undefined);
+  }
+  async function confirmRemoval(item: BudgetItem) {
+    const result = await change.run(() => budgetApi.removeItem(item));
+    // The button that opened the question goes away with the item.
+    if (result === "saved") removedFrom.current = headings.current[item.type] ?? null;
+    setConfirming(false);
+  }
+
+  return (
+    <>
+      {lists.map(({ type, title, add: addLabel, empty }) => {
+        const items = budget.items.filter((item) => item.type === type);
+        return (
+          <Panel key={type}>
+            <Stack component="section" spacing={3} aria-labelledby={`budget-${type}`}>
+              <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "center" }}>
+                <Typography component="h2" variant="h6" id={`budget-${type}`} tabIndex={-1} sx={{ outline: "none" }}
+                  ref={(node: HTMLElement | null) => { headings.current[type] = node; }}>{title}</Typography>
+                <Button variant="outlined" {...action(() => { adding.clear(); setAsked(type); })}>{addLabel}</Button>
+              </Stack>
+              {items.length ? null : <Typography color="text.secondary">{empty}</Typography>}
+              {items.map((item) => (
+                <Box key={item.id}>
+                  <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between" }}>
+                    <Typography component="h3" sx={{ fontWeight: 700, minWidth: 0 }}>{item.name}</Typography>
+                    <Typography sx={{ ...amountStyle, fontWeight: 600 }}>{format.amount(item.amount, item)}</Typography>
+                  </Stack>
+                  <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                    <Typography variant="body2" color="text.secondary">
+                      {categories.find(({ id }) => id === item.category_id)?.name ?? `Category ${item.category_id}`} · {format.day(item.expected_date)}
+                    </Typography>
+                    {item.included ? null : <Chip size="small" label="Excluded" />}
+                  </Stack>
+                  <Stack direction="row" spacing={2} sx={{ ml: -2 }}>
+                    <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
+                    <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
+                      {...action(() => void change.run(() => budgetApi.changeItem(item, { included: !item.included })))}>
+                      {item.included ? "Exclude" : "Include"}
+                    </Button>
+                    <Button color="error" aria-label={`Remove ${item.name}`}
+                      {...action(() => { setRemove(item); setConfirming(true); })}>Remove</Button>
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          </Panel>
+        );
+      })}
+      {add ? <ItemDialog budget={budget} month={adding.original?.month} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original?.item}
+        busy={adding.busy} locked={!!adding.original} error={adding.error}
+        onSubmit={(item) => { setAsked(add); keepCurrency(userId, item.currency_id); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
+      {edit ? <ItemDialog budget={budget} title={`Edit ${edit.name}`} type={edit.type} values={edit}
+        busy={change.busy} error={problem}
+        onSubmit={(fields) => void saveEdit(edit, fields)} onClose={() => setEdit(undefined)} /> : null}
+      <Dialog open={confirming} onClose={() => { if (!change.busy) setConfirming(false); }} aria-labelledby="remove-item"
+        slotProps={{ transition: { onExited: () => { removedFrom.current?.focus(); removedFrom.current = null; } } }}>
+        <DialogTitle id="remove-item">Remove “{remove?.name}”?</DialogTitle>
+        <DialogContent>
+          <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={change.busy} onClick={() => setConfirming(false)}>Keep it</Button>
+          <Button color="error" disabled={disabled} onClick={() => remove && void confirmRemoval(remove)}>Remove</Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}
