@@ -119,7 +119,9 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
       title={transaction ? "Edit card purchase" : "Add card purchase"}
       description="The full purchase amount counts as spending on the purchase date"
     />
-    {planned ? <PlannedNotice name={planned.name} /> : null}
+    {/* A kept original is sent as it was, so it decides which item it belongs to. */}
+    {operation.pending ? (operation.pending.payload.budget_item_id ? <PlannedNotice /> : null)
+      : planned ? <PlannedNotice name={planned.name} /> : null}
     <Stack
       component="fieldset"
       spacing={3}
