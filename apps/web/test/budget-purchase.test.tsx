@@ -13,7 +13,7 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 }) }));
 
 // The API's answer. The amounts do not add up on purpose: the page must show them as they are.
-const answer: PurchasePreview = { currency_id: 1, currency_code: "MXN", health: "needs_reserve", health_without: "covered", months: [
+const answer: PurchasePreview = { currency_id: 1, currency_code: "MXN", health: "needs_reserve", health_without: "covered", closing_pending: false, roles_missing: false, months: [
   { month: "2026-12", payment: "0", money_left_without: "3000", money_left_with: "3001", health: "covered" },
   { month: "2027-01", payment: "33.34", money_left_without: "10", money_left_with: "-20.5", health: "needs_reserve" },
 ] };
@@ -49,7 +49,7 @@ it("asks about the purchase and shows each month with and without it", async () 
   const months = within(await screen.findByRole("region", { name: "Money left each month" }));
   expect(preview).toHaveBeenCalledExactlyOnceWith({ currency_id: 1, amount: "100", first_month: "2027-01", payments: 3 });
   expect(screen.getByRole("status")).toHaveTextContent("At least one month would need your reserve.");
-  expect(screen.queryByText(/already so without/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Without the purchase, /)).not.toBeInTheDocument();
   expect(months.getAllByRole("heading", { level: 3 }).map(text)).toEqual(["diciembre de 2026", "enero de 2027"]);
   expect(months.getAllByRole("definition").map(text)).toEqual(
     ["MXN 0.00", "MXN 3,000.00", "MXN 3,001.00", "MXN 33.34", "MXN 10.00", "-MXN 20.50"]);
@@ -68,8 +68,29 @@ it("does not blame the purchase for a problem that is already there", async () =
   preview.mockResolvedValue({ ...answer, health: "short", health_without: "short" });
   await fill();
   await check();
-  expect(await screen.findByText("This is already so without the purchase.")).toBeInTheDocument();
+  expect(await screen.findByText(/^Without the purchase, at least one month would not have enough already/)).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("would not have enough, even with your reserve");
+});
+
+it("says when the purchase makes an existing problem worse, and when the figures are not complete", async () => {
+  preview.mockResolvedValue({ ...answer, health: "short", health_without: "needs_reserve", closing_pending: true });
+  await fill();
+  await check();
+  expect(await screen.findByText(/^Without the purchase, at least one month would need your reserve already/)).toBeInTheDocument();
+  expect(screen.getByText(/A card has a bill to close/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Check" })).toHaveFocus();
+});
+
+it("does not accept more payments than the API", async () => {
+  await fill();
+  const payments = screen.getByLabelText(/Monthly payments/);
+  for (const [value, valid] of [["24", true], ["25", false], ["0", false]] as const) {
+    await userEvent.clear(payments);
+    await userEvent.type(payments, value);
+    if (valid) expect(payments).toBeValid(); else expect(payments).toBeInvalid();
+  }
+  await check();
+  expect(preview).not.toHaveBeenCalled();
 });
 
 it("does not send a wrong price, and can ask again after a refusal", async () => {

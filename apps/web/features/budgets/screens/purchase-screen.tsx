@@ -5,10 +5,11 @@ import { ErrorNotice, Field, Panel, useResource, Validation } from "../../../com
 import { useFinance } from "../../../components/finance/workspace";
 import { validAmount } from "../../../lib/finance";
 import { budgetApi } from "../api/budget-api";
-import type { PurchasePreview } from "../api/models";
+import { purchaseLimits, type PurchasePreview } from "../api/models";
 import { monthsFrom, useBudgetFormat } from "../logic/format";
 import { lastCurrency } from "../logic/last-currency";
 import { Amounts } from "./amounts";
+import { GapsNotice } from "./gaps";
 import { HealthChip } from "./health";
 import { OtherPage, SetUpFirst } from "./other-page";
 
@@ -46,6 +47,7 @@ function PlanPurchase({ currentMonth }: { currentMonth: string }) {
   };
 
   async function ask() {
+    if (busy) return;
     setPreview(undefined);
     if (!validAmount(amount.trim(), decimals))
       return setError(new Error(`Enter a price above zero with at most ${decimals} decimal places.`));
@@ -73,13 +75,15 @@ function PlanPurchase({ currentMonth }: { currentMonth: string }) {
                 {currencies.map(({ id, code }) => <option key={id} value={id}>{code}</option>)}
               </Field>
               <Field select label="First payment" name="first_month" value={firstMonth} slotProps={native} onChange={change(setFirstMonth)}>
-                {monthsFrom(currentMonth, 13).map((month) => <option key={month} value={month}>{format.month(month)}</option>)}
+                {monthsFrom(currentMonth, purchaseLimits.monthsAhead + 1).map((month) => <option key={month} value={month}>{format.month(month)}</option>)}
               </Field>
               <Field label="Monthly payments" name="payments" type="number" required value={payments} onChange={change(setPayments)}
-                slotProps={{ htmlInput: { min: 1, max: 24, step: 1 } }} helperText="From 1 to 24, without interest. Use 1 to pay it all at once." />
+                slotProps={{ htmlInput: { min: 1, max: purchaseLimits.payments, step: 1 } }}
+                helperText={`From 1 to ${purchaseLimits.payments}, without interest. Use 1 to pay it all at once.`} />
             </Stack>
             <ErrorNotice error={error} />
-            <div><Button type="submit" variant="contained" disabled={busy}>{busy ? "Checking…" : "Check"}</Button></div>
+            {/* Unlike `disabled`, this keeps the focus on the button. */}
+            <div><Button type="submit" variant="contained" aria-disabled={busy} sx={{ "&[aria-disabled=true]": { opacity: 0.4, cursor: "default" } }}>{busy ? "Checking…" : "Check"}</Button></div>
           </Stack>
         </Validation>
       </Panel>
@@ -94,15 +98,22 @@ const answers = {
   needs_reserve: "At least one month would need your reserve.",
   short: "At least one month would not have enough, even with your reserve.",
 } as const;
+const already = {
+  covered: undefined,
+  needs_reserve: "Without the purchase, at least one month would need your reserve already. Compare the months below.",
+  short: "Without the purchase, at least one month would not have enough already. Compare the months below.",
+} as const;
 
-function Answer({ preview: { health, health_without } }: { preview: PurchasePreview }) {
+function Answer({ preview }: { preview: PurchasePreview }) {
+  const { health, health_without } = preview;
   return (
     <Panel>
       <Stack spacing={1}>
         <Typography sx={{ fontWeight: 700 }}>{answers[health]}</Typography>
-        {health !== "covered" && health === health_without ? <Typography>This is already so without the purchase.</Typography> : null}
+        {already[health_without] ? <Typography>{already[health_without]}</Typography> : null}
+        <GapsNotice gaps={preview} />
         <Typography variant="body2" color="text.secondary">
-          New card purchases and one-time items of later months are not included. If you decide to buy it, add it to your budget as an expense.
+          It leaves out new card purchases, one-time items of later months, and what you have not carried over from last month. If you decide to buy it, add it to your budget as an expense.
         </Typography>
       </Stack>
     </Panel>
