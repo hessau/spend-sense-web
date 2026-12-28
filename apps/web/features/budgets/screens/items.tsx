@@ -105,6 +105,7 @@ export function Items({ budget, stale, change, finish }: {
                       {categories.find(({ id }) => id === item.category_id)?.name ?? `Category ${item.category_id}`} · {format.day(item.expected_date)}
                     </Typography>
                     <ItemStatusChip item={item} />
+                    {item.repeats ? <Chip size="small" variant="outlined" label="Repeats" /> : null}
                     {item.included ? null : <Chip size="small" label="Excluded" />}
                   </Stack>
                   <ItemPayments item={item} action={action} onRemove={(link) => void unlink(item, link)} />

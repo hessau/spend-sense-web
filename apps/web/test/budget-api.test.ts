@@ -43,7 +43,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const item = { type: "expense", name: "Rent", category_id: 2, currency_id: 1, amount: "8000.50", expected_date: "2027-01-15", included: true } as const;
+const item = { type: "expense", name: "Rent", category_id: 2, currency_id: 1, amount: "8000.50", expected_date: "2027-01-15", included: true, repeats: false } as const;
 const roles = [{ account_id: 4, role: "available" } as const];
 
 it("reads the settings and the month", async () => {

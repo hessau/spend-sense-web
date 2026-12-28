@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, useMediaQuery, useTheme } from "@mui/material";
+import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormHelperText, Stack, useMediaQuery, useTheme } from "@mui/material";
 import { DatePicker } from "@spendsense/financial-components";
 import { ErrorNotice, Field, Validation } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
@@ -35,6 +35,7 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
   });
   const [amount, setAmount] = useState(values?.amount ?? "");
   const [date, setDate] = useState(values?.expected_date ?? "");
+  const [repeats, setRepeats] = useState(values?.repeats ?? false);
   const [problem, setProblem] = useState<unknown>();
   const decimals = currencies.find(({ id }) => id === currency)?.decimal_places ?? 2;
   const native = { select: { native: true }, inputLabel: { shrink: true } };
@@ -49,7 +50,7 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
     setProblem(invalid && new Error(invalid));
     if (invalid) return;
     onSubmit({ type, name: name.trim(), category_id: Number(category), currency_id: Number(currency), amount: amount.trim(),
-      expected_date: date, included: values?.included ?? true });
+      expected_date: date, included: values?.included ?? true, repeats });
   }
   return (
     <Dialog open fullWidth fullScreen={phone} aria-labelledby="item-title" onClose={() => { if (!busy && !locked) onClose(); }}>
@@ -80,6 +81,12 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
                 helperText={`Up to ${decimals} decimal places`} />
               <DatePicker label="Expected date" required value={date} onChange={setDate} disabled={busy || locked}
                 min={`${month}-01`} max={lastDay(month)} helperText="A day in this month" />
+              <div>
+                <FormControlLabel label="Repeats every month" control={
+                  <Checkbox name="repeats" checked={repeats} onChange={(event) => setRepeats(event.target.checked)}
+                    slotProps={{ input: { "aria-describedby": "repeats-help" } }} />} />
+                <FormHelperText id="repeats-help">Each new month starts with a copy. To skip one month, exclude its copy.</FormHelperText>
+              </div>
             </Stack>
           </Validation>
         </DialogContent>

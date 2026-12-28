@@ -19,7 +19,7 @@ const figures = (currency_id: number, currency_code: string, projected_money_lef
   planned_expenses: "8000", unpaid_expenses: "8000", card_payments_due: "500", remaining_commitments: "8500",
 });
 const forecast: MonthBudget = {
-  month: "2027-01", timezone: "America/Mexico_City", saved: false, version: null, cards: [], items: [],
+  month: "2027-01", timezone: "America/Mexico_City", saved: false, version: null, cards: [], items: [], repeating_items: [],
   figures: [figures(1, "MXN", "21500.5"), figures(2, "USD", "-40")],
   accounts: [{ account_id: 1, name: "Wallet", role: "available", balances: [] }],
 };
@@ -151,6 +151,15 @@ it("shows a forecast for each currency and saves nothing by looking", async () =
   expect(pesos.getAllByRole("definition").map((node) => node.textContent!.replace(/\s/g, " "))).toEqual(
     ["MXN 21,500.50", "MXN 20,000.00", "MXN 10,000.50", "MXN 8,500.00", "MXN 1,000.00"]);
   expect(within(screen.getByRole("region", { name: "Figures in USD" })).getByText(/-USD.40\.00/)).toBeInTheDocument();
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("lists the repeating items that starting the month will add", async () => {
+  month = { ...forecast, repeating_items: [
+    { type: "expense", name: "Rent", currency_id: 1, currency_code: "MXN", amount: "8000.5", expected_date: "2027-01-31" }] };
+  show();
+  const list = within(await screen.findByRole("region", { name: "Repeating items" }));
+  expect(list.getByRole("listitem")).toHaveTextContent(/RentExpense · 31 ene.*MXN.8,000\.50/);
   expect(save).not.toHaveBeenCalled();
 });
 

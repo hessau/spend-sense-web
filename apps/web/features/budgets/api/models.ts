@@ -23,6 +23,8 @@ export type ItemFields = {
   expected_date: string;
   /** An item that is not included stays listed but counts in no figure. */
   included: boolean;
+  /** Each new month starts with a copy of it. */
+  repeats: boolean;
 };
 export type SavedItem = { id: number; version: number };
 
@@ -78,6 +80,8 @@ export type BudgetItem = SavedItem & ItemFields & InCurrency & {
   links: ItemLink[];
 };
 
+export type RepeatingItem = InCurrency & Pick<ItemFields, "type" | "name" | "amount" | "expected_date">;
+
 export type NewLink = { transaction_id: number; amount: string };
 export type LinkableTransaction = {
   id: number;
@@ -110,6 +114,8 @@ export type MonthBudget = {
   accounts: BudgetAccount[];
   cards: BudgetCard[];
   items: BudgetItem[];
+  /** What starting the month will add, already in the figures. Empty once it has started. */
+  repeating_items: RepeatingItem[];
 } & (
   | { saved: true; version: number }
   /** A forecast: the month has not started and nothing is stored. */

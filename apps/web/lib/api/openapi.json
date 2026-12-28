@@ -5856,6 +5856,11 @@
             "maxLength": 100,
             "minLength": 1
           },
+          "repeats": {
+            "type": "boolean",
+            "description": "Each new month starts with a copy of it, on the same day.",
+            "default": false
+          },
           "type": {
             "type": "string",
             "pattern": "^(income|expense)$"
@@ -6127,6 +6132,7 @@
           "amount",
           "expected_date",
           "included",
+          "repeats",
           "status",
           "linked_amount",
           "on_card_amount",
@@ -6174,6 +6180,10 @@
           "on_card_amount": {
             "type": "string",
             "description": "The part of linked_amount bought with a credit card."
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "The next month starts with a copy of it."
           },
           "status": {
             "type": "string",
@@ -6529,6 +6539,9 @@
             "type": "string",
             "maxLength": 100,
             "minLength": 1
+          },
+          "repeats": {
+            "type": "boolean"
           },
           "type": {
             "type": "string",
@@ -7312,7 +7325,8 @@
               "figures",
               "accounts",
               "cards",
-              "items"
+              "items",
+              "repeating_items"
             ],
             "properties": {
               "accounts": {
@@ -7343,6 +7357,13 @@
               "month": {
                 "type": "string",
                 "example": "2027-01"
+              },
+              "repeating_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepeatingItemResponse"
+                },
+                "description": "What starting this month will add, already in the figures. Empty once it has started."
               },
               "saved": {
                 "type": "boolean",
@@ -8669,7 +8690,8 @@
           "figures",
           "accounts",
           "cards",
-          "items"
+          "items",
+          "repeating_items"
         ],
         "properties": {
           "accounts": {
@@ -8700,6 +8722,13 @@
           "month": {
             "type": "string",
             "example": "2027-01"
+          },
+          "repeating_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepeatingItemResponse"
+            },
+            "description": "What starting this month will add, already in the figures. Empty once it has started."
           },
           "saved": {
             "type": "boolean",
@@ -9235,6 +9264,39 @@
           }
         },
         "additionalProperties": false
+      },
+      "RepeatingItemResponse": {
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "currency_id",
+          "currency_code",
+          "amount",
+          "expected_date"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expected_date": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "income or expense"
+          }
+        }
       },
       "RoleChoice": {
         "type": "object",

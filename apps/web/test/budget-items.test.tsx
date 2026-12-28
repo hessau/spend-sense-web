@@ -19,7 +19,7 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 }) }));
 
 const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", category_id: 2, currency_id: 1, currency_code: "MXN",
-  amount: "8000.5", expected_date: "2027-01-15", included: true,
+  amount: "8000.5", expected_date: "2027-01-15", included: true, repeats: false,
   status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000.5", links: [] };
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
@@ -49,7 +49,7 @@ beforeEach(() => {
     // The API's figure, not a sum made by the page.
     const figures = currencies.map(([currency_id, currency_code]) => ({ currency_id, currency_code, projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
       reserve: "2", income_expected: "3", planned_expenses: "4", unpaid_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }));
-    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items } satisfies MonthBudget;
+    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items, repeating_items: [] } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);
@@ -72,7 +72,7 @@ async function fillFood() {
   await userEvent.click(await screen.findByRole("gridcell", { name: "20 de enero de 2027" }));
   await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
 }
-const food = { type: "expense", name: "Food", category_id: 2, currency_id: 1, amount: "150.25", expected_date: "2027-01-20", included: true };
+const food = { type: "expense", name: "Food", category_id: 2, currency_id: 1, amount: "150.25", expected_date: "2027-01-20", included: true, repeats: false };
 
 it("lists income and expenses apart, each with its category, date and amount", async () => {
   show();
@@ -93,6 +93,28 @@ it("adds an expense, offering only active categories of its type and days in the
   expect(add.mock.calls).toEqual([[food, expect.any(String)]]);
   expect(await screen.findByRole("heading", { name: "Food" })).toBeInTheDocument();
   expect(sessionStorage).toHaveLength(0);
+});
+
+it("marks an item that repeats, until the mark is taken off", async () => {
+  show();
+  await press("Add expense");
+  await fillFood();
+  await userEvent.click(screen.getByRole("checkbox", { name: "Repeats every month" }));
+  await press("Save");
+  await closed();
+  expect(add.mock.calls).toEqual([[{ ...food, repeats: true }, expect.any(String)]]);
+  expect(await screen.findByText("Repeats")).toBeInTheDocument();
+  cleanup();
+  items = [{ ...rent, repeats: true }];
+  show();
+  await press("Edit Rent");
+  const box = screen.getByRole("checkbox", { name: "Repeats every month" });
+  expect(box).toBeChecked();
+  await userEvent.click(box);
+  await press("Save");
+  await closed();
+  expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ repeats: false, expected_version: 2 }));
+  await waitFor(() => expect(screen.queryByText("Repeats")).not.toBeInTheDocument());
 });
 
 it("does not send an incomplete item or an amount the currency cannot have", async () => {
@@ -228,8 +250,8 @@ it("edits an item from the version that was opened", async () => {
   await type(/^Amount/, "9000");
   await press("Save");
   await closed();
-  const { type: kind, name, category_id, currency_id, expected_date, included } = rent;
-  expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, amount: "9000", expected_version: 2 }]]);
+  const { type: kind, name, category_id, currency_id, expected_date, included, repeats } = rent;
+  expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, repeats, amount: "9000", expected_version: 2 }]]);
   expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Edit Rent" })).toHaveFocus();
 });

@@ -94,10 +94,12 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
     await dialog.getByLabel("Amount").fill("1200");
     await dialog.getByRole("button", { name: "Choose expected date" }).click();
     await page.getByRole("gridcell", { name: /^15 / }).click();
+    await dialog.getByLabel("Repeats every month").check();
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.getByRole("button", { name: "Retry original request" }).click();
     await expect(listed).toHaveCount(1);
     await shows({ amount: 1200, included: true });
+    expect(sent!.items.find(({ name }) => name === expense)!.repeats).toBe(true);
 
     await page.getByRole("button", { name: `Exclude ${expense}` }).click();
     await shows({ amount: 1200, included: false });
