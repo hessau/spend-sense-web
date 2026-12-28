@@ -23,11 +23,14 @@ const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", cat
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
 let month: string;
+let currencies: [number, string][];
 const add = vi.fn();
 const change = vi.fn();
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
+  currencies = [[1, "MXN"]];
   items = [rent];
   month = "2027-01";
   add.mockReset().mockImplementation(async (json: BudgetItem) => {
@@ -43,8 +46,8 @@ beforeEach(() => {
     if (path === "budget-items/7") return change(options!.json);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: month };
     // The API's figure, not a sum made by the page.
-    const figures = [{ currency_id: 1, currency_code: "MXN", projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
-      reserve: "2", income_expected: "3", planned_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }];
+    const figures = currencies.map(([currency_id, currency_code]) => ({ currency_id, currency_code, projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
+      reserve: "2", income_expected: "3", planned_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }));
     return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items } satisfies MonthBudget;
   });
 });
@@ -170,6 +173,40 @@ it("can still find out about an item whose month ended before the answer arrived
   expect(screen.getByText(/month has ended/)).toBeInTheDocument();
   expect(mocks.data.mock.calls.filter(([path]) => /items$/.test(path)).map(([path]) => path)).toEqual(["budgets/2027-01/items", "budgets/2027-01/items"]);
   expect(sessionStorage).toHaveLength(0);
+});
+
+it("says where an item went when it was saved in a month that has ended", async () => {
+  add.mockRejectedValueOnce(lost()).mockResolvedValueOnce({ id: 8, version: 1 });
+  const first = show();
+  await press("Add expense");
+  await fillFood();
+  await press("Save");
+  await screen.findByText(/may already be saved/);
+  first.unmount();
+  month = "2027-02";
+  show();
+  await press("Retry original request");
+  await closed();
+  expect(screen.getByText("“Food” was saved in enero de 2027, which has ended.")).toBeInTheDocument();
+  await ready("Exclude Rent");
+  await press("Exclude Rent");
+  await waitFor(() => expect(screen.queryByText(/which has ended/)).not.toBeInTheDocument());
+});
+
+it("asks for the currency the first time, and then starts with the one used last", async () => {
+  currencies = [[1, "MXN"], [2, "USD"]];
+  show();
+  await press("Add expense");
+  expect(field(/^Currency/)).toHaveValue("");
+  await fillFood();
+  await press("Save");
+  expect(add).not.toHaveBeenCalled();
+  await userEvent.selectOptions(field(/^Currency/), "USD");
+  await press("Save");
+  await closed();
+  await ready("Add income");
+  await press("Add income");
+  expect(field(/^Currency/)).toHaveValue("2");
 });
 
 it("edits an item from the version that was opened", async () => {

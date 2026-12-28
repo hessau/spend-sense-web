@@ -45,7 +45,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><BudgetScreen /></SpendSenseProvider>);
-const role = (name: string) => screen.findByRole("combobox", { name: `Role of ${name}` });
+const role = async (account: string, name: string) =>
+  within(await screen.findByRole("group", { name: `Role of ${account}` })).getByRole("radio", { name });
 const save = (name: string) => userEvent.click(screen.getByRole("button", { name: `Save role of ${name}` }));
 
 it("shows what is due on each card, and that a bill to close hides newer purchases", async () => {
@@ -67,7 +68,7 @@ it("does not link to card pages that are turned off", async () => {
 it("leaves the card section out when there are no cards", async () => {
   month.cards = [];
   show();
-  await role("Wallet");
+  await role("Wallet", "Available");
   expect(screen.queryByText("Card payments due")).not.toBeInTheDocument();
 });
 
@@ -76,19 +77,19 @@ it("shows balances, and that money without a role is not counted", async () => {
   const accounts = within(await screen.findByRole("region", { name: "Accounts" }));
   expect(accounts.getByText(/MXN.20,000\.00/)).toBeInTheDocument();
   expect(accounts.getAllByText(/not counted until you choose a role/)).toHaveLength(1);
-  expect(await role("Wallet")).toHaveValue("available");
-  expect(await role("Savings")).toHaveValue("");
+  expect(await role("Wallet", "Available")).toBeChecked();
+  for (const name of ["Available", "Reserve", "Excluded"]) expect(await role("Savings", name)).not.toBeChecked();
 });
 
 it("saves a role only when asked, with the month's version, and shows the API's new figures", async () => {
   show();
-  await userEvent.selectOptions(await role("Savings"), "reserve");
+  await userEvent.click(await role("Savings", "Reserve"));
   expect(patch).not.toHaveBeenCalled();
   await save("Savings");
   await waitFor(() => expect(screen.getAllByText(/MXN.1,000\.00/)).toHaveLength(2));
   expect(patch.mock.calls).toEqual([["budgets/2027-01/accounts/2", { role: "reserve", expected_version: 3 }]]);
-  expect(await role("Savings")).toHaveValue("reserve");
-  expect(await role("Savings")).toHaveFocus();
+  expect(await role("Savings", "Reserve")).toBeChecked();
+  expect(await role("Savings", "Reserve")).toHaveFocus();
   expect(screen.queryByRole("button", { name: /Save role/ })).not.toBeInTheDocument();
 });
 
@@ -98,11 +99,11 @@ it("shows the current role when it was changed in another tab, and then uses the
     throw new ApiError(409, { code: "budget_version_conflict" });
   });
   show();
-  await userEvent.selectOptions(await role("Wallet"), "reserve");
+  await userEvent.click(await role("Wallet", "Reserve"));
   await save("Wallet");
   expect(await screen.findByText(/changed in another tab/)).toBeInTheDocument();
-  await waitFor(async () => expect(await role("Wallet")).toHaveValue("excluded"));
-  await userEvent.selectOptions(await role("Wallet"), "reserve");
+  await waitFor(async () => expect(await role("Wallet", "Excluded")).toBeChecked());
+  await userEvent.click(await role("Wallet", "Reserve"));
   await save("Wallet");
   await waitFor(() => expect(screen.queryByText(/changed in another tab/)).not.toBeInTheDocument());
   expect(patch).toHaveBeenLastCalledWith("budgets/2027-01/accounts/1", { role: "reserve", expected_version: 8 });
@@ -112,9 +113,9 @@ it("shows what is saved when the answer to a change is lost", async () => {
   const saved = patch.getMockImplementation()!;
   patch.mockImplementationOnce(async (...args) => { await saved(...args); throw new ApiError(0, { code: "network_error" }); });
   show();
-  await userEvent.selectOptions(await role("Wallet"), "excluded");
+  await userEvent.click(await role("Wallet", "Excluded"));
   await save("Wallet");
   expect(await screen.findByText(/The response was lost/)).toBeInTheDocument();
-  await waitFor(async () => expect(await role("Wallet")).toHaveValue("excluded"));
+  await waitFor(async () => expect(await role("Wallet", "Excluded")).toBeChecked());
   expect(patch).toHaveBeenCalledOnce();
 });

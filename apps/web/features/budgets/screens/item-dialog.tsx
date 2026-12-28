@@ -6,6 +6,7 @@ import { useFinance } from "../../../components/finance/workspace";
 import { validAmount } from "../../../lib/finance";
 import type { BudgetItem, ItemFields, ItemType, MonthBudget } from "../api/models";
 import { lastDay } from "../logic/format";
+import { lastCurrency } from "../logic/last-currency";
 
 /** One form for adding and editing. Mount it when it opens, so that it starts from the given values. */
 export function ItemDialog({ budget, month = budget.month, title, type: firstType, values, busy, locked = false, error, onSubmit, onClose }: {
@@ -22,13 +23,16 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
   onSubmit: (fields: ItemFields) => void;
   onClose: () => void;
 }) {
-  const { categories, currencies } = useFinance();
+  const { categories, currencies, userId } = useFinance();
   const phone = useMediaQuery(useTheme().breakpoints.down("sm"));
   const [type, setType] = useState(firstType);
   const [name, setName] = useState(values?.name ?? "");
   const [category, setCategory] = useState<number | "">(values?.category_id ?? "");
-  const [currency, setCurrency] = useState<number | "">(values?.currency_id
-    ?? (currencies.find(({ id }) => id === budget.figures[0]?.currency_id) ?? currencies[0])?.id ?? "");
+  const [currency, setCurrency] = useState<number | "">(() => {
+    if (values) return values.currency_id;
+    const suggested = lastCurrency(userId) ?? (budget.figures.length === 1 ? budget.figures[0]!.currency_id : undefined);
+    return currencies.find(({ id }) => id === suggested)?.id ?? "";
+  });
   const [amount, setAmount] = useState(values?.amount ?? "");
   const [date, setDate] = useState(values?.expected_date ?? "");
   const [problem, setProblem] = useState<unknown>();
@@ -69,6 +73,7 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
               </Field>
               <Field select label="Currency" name="currency_id" required value={currency} slotProps={native}
                 onChange={(event) => setCurrency(Number(event.target.value))}>
+                <option value="" disabled>Choose a currency</option>
                 {codes.map(({ id, code }) => <option key={id} value={id}>{code}</option>)}
               </Field>
               <Field label="Amount" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)}

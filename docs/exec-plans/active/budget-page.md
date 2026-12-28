@@ -20,7 +20,7 @@ The user can open `/budgets`, plan the current month, and see how much money sho
 **1. Setup**, when budgets were never set up
 
 - Time zone, suggested from the browser.
-- A role for each account that is not a credit card, each with one line saying what it does. Nothing is chosen in advance.
+- A role for each account that is not a credit card, as three radio buttons. **What do these mean?** opens one explanation for all of them. Nothing is chosen in advance.
 - One button: **Start budgeting**.
 - With no accounts yet, a link to add one.
 
@@ -49,7 +49,8 @@ The user can open `/budgets`, plan the current month, and see how much money sho
 - Setup, starting a month and adding an item keep the original request in the tab until its result is known, so a lost response cannot save it twice. This uses `lib/financial-operations.ts`, as transactions do.
 - Changes send the version they are based on. If something changed elsewhere, the page loads the current values and asks the user to try again.
 - If an edit's response is lost, the page loads the month again to show what was saved.
-- If the month ends while the page is open, it moves to the new month.
+- A line under the title says when the month ends. Once it has, by the device's clock in the budget's time zone, the line says so and offers the new month. The page never moves by itself while someone may be typing. The API still decides which month it is.
+- When the tab is shown again, or the API refuses a change because the month ended, the page loads the new month.
 
 ## Steps
 
@@ -94,9 +95,13 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-28 | A new item starts with the currency of the last one added in that browser. The first time, it asks if there is more than one | A wrong currency changes the figures without the user noticing | - |
+| 2026-12-28 | An added item whose answer was lost can be retried after its month ends, and the page says when it was saved there | It would otherwise be missing from the new month without a reason | - |
 | 2026-12-28 | When an edit is refused because the item changed elsewhere, its dialog closes and the list shows the current values | Merging two edits would need rules nobody agreed on. The user types the edit again | - |
 | 2026-12-28 | A new role is saved with a button, not on choosing it | With a keyboard, moving through the choices would save each one on the way | - |
-| 2026-12-28 | Load the month again when the tab is shown again, instead of using a timer for midnight | It also picks up changes made in other tabs. A tab left in view past midnight moves on at the next action | - |
+| 2026-12-28 | Roles are radio buttons, explained in one section that opens when asked | The owner wants short choices, with the detail for those who need it. A tooltip needs a pointer, which phones do not have | One line for each role |
+| 2026-12-28 | The page says by itself when the month has ended, without asking the API | A tab left open no longer shows an old month as if it were current. A wrong clock can only show the line at the wrong time | - |
+| 2026-12-28 | Load the month again when the tab is shown again, instead of using a timer for midnight | It also picks up changes made in other tabs. A line on the page says when the month has ended | - |
 | 2026-12-28 | With no account that can have a role, setup only offers to add one | Without money there is nothing to plan with | - |
 | 2026-12-27 | Choose no account role in advance | A wrong guess would change the figures without the user noticing | - |
 
