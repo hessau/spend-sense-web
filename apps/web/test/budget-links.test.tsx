@@ -37,7 +37,7 @@ beforeEach(() => {
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown; headers: Record<string, string> }) => {
     if (path === "budget-items/7/links") return link(options!.json, options!.headers["Idempotency-Key"]);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: "2027-01" };
-    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures: [], items, repeating_items: [] } satisfies MonthBudget;
+    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures: [], items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);

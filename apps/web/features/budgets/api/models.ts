@@ -114,6 +114,8 @@ export type MonthBudget = {
   accounts: BudgetAccount[];
   cards: BudgetCard[];
   items: BudgetItem[];
+  /** What the last started month left to pay or receive. They count in no figure here. */
+  unfinished_items: BudgetItem[];
   /** What starting the month will add, already in the figures. Empty once it has started. */
   repeating_items: RepeatingItem[];
 } & (

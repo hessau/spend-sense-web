@@ -2425,6 +2425,112 @@
         ]
       }
     },
+    "/v1/budget-items/{itemId}/carry-over": {
+      "post": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "carry_over",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarryOverItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The item is in the current month with its links, expected today, and no longer repeats. No balance changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_SavedItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The item was not found or is removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_month_not_started, budget_version_conflict or budget_nothing_to_carry_over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/budget-items/{itemId}/linkable-transactions": {
       "get": {
         "tags": [
@@ -2508,16 +2614,6 @@
           },
           "404": {
             "description": "The item was not found or is removed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "budget_month_not_current",
             "content": {
               "application/json": {
                 "schema": {
@@ -2632,7 +2728,7 @@
             }
           },
           "409": {
-            "description": "budget_month_not_current, budget_link_mismatch, budget_already_linked, budget_link_too_large or idempotency_conflict",
+            "description": "budget_link_mismatch, budget_already_linked, budget_link_too_large or idempotency_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -4922,7 +5018,7 @@
             }
           },
           "409": {
-            "description": "Lifecycle, opening, idempotency or concurrent-change conflict, or with budget_item_id: budget_month_not_current or budget_link_mismatch",
+            "description": "Lifecycle, opening, idempotency or concurrent-change conflict, or with budget_item_id: budget_link_mismatch",
             "content": {
               "application/json": {
                 "schema": {
@@ -6483,6 +6579,21 @@
           }
         }
       },
+      "CarryOverItem": {
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The item's version this change is based on.",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "ChangeAccountRole": {
         "type": "object",
         "required": [
@@ -6667,7 +6778,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "Links the whole transaction to this item of the current month. If either fails, nothing is saved.",
+            "description": "Links the whole transaction to this item, in any month. If either fails, nothing is saved.",
             "minimum": 1
           },
           "category_id": {
@@ -7326,6 +7437,7 @@
               "accounts",
               "cards",
               "items",
+              "unfinished_items",
               "repeating_items"
             ],
             "properties": {
@@ -7371,6 +7483,13 @@
               },
               "timezone": {
                 "type": "string"
+              },
+              "unfinished_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BudgetItemResponse"
+                },
+                "description": "What the last started month left to pay or receive. They count in no figure until they are\ncarried over. Empty for a forecast."
               },
               "version": {
                 "type": [
@@ -8691,6 +8810,7 @@
           "accounts",
           "cards",
           "items",
+          "unfinished_items",
           "repeating_items"
         ],
         "properties": {
@@ -8736,6 +8856,13 @@
           },
           "timezone": {
             "type": "string"
+          },
+          "unfinished_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetItemResponse"
+            },
+            "description": "What the last started month left to pay or receive. They count in no figure until they are\ncarried over. Empty for a forecast."
           },
           "version": {
             "type": [
