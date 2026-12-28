@@ -43,7 +43,9 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
-| 2026-12-28 | Starting a month offers no choice of items | Excluding or removing a copy afterwards takes one click, and the page stays short | - |
+| 2026-12-28 | D2: "repeats" is a mark on the item | One tick box, and a change made this month is what the next one gets. The alternative was a separate page of templates | - |
+| 2026-12-28 | D8: the forecast lists and counts repeating items | Otherwise projected money left drops as soon as the month starts. The alternative was to show nothing until then | - |
+| 2026-12-28 | D9: starting a month offers no choice of items | Excluding or removing a copy afterwards takes one click, and the page stays short. The alternative was tick boxes on the start page | - |
 | 2026-12-28 | The form says that excluding skips a month | It is the one rule a person cannot guess | - |
 
 ## Outcomes & Retrospective
