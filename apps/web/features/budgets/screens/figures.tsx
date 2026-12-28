@@ -18,7 +18,7 @@ export function Figures({ figures }: { figures: BudgetFigures[] }) {
             <Stack component="dl" spacing={1.5} sx={{ m: 0, "& dd": { m: 0 } }}>
               <div>
                 <Typography component="dt" color="text.secondary">Projected money left at the end of the month</Typography>
-                <Typography component="dd" sx={{ ...amountStyle, fontSize: { xs: 26, sm: 34 }, fontWeight: 700 }}>{amount(f.projected_money_left, f)}</Typography>
+                <Typography component="dd" sx={{ ...amountStyle, fontSize: { xs: 26, sm: 34 }, lineHeight: 1.4, fontWeight: 700 }}>{amount(f.projected_money_left, f)}</Typography>
               </div>
               {([
                 ["Available now", f.available_now],

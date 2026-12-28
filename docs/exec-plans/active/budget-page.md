@@ -82,7 +82,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 
 - [x] Step 1 (December 27, 2026)
 - [x] Step 2 (December 28, 2026)
-- [ ] Step 3
+- [x] Step 3 (December 28, 2026)
 - [ ] Step 4
 - [ ] Step 5
 
@@ -95,6 +95,7 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-28 | A new role is saved with a button, not on choosing it | With a keyboard, moving through the choices would save each one on the way | - |
 | 2026-12-28 | Roles are radio buttons, explained in one section that opens when asked | The owner wants short choices, with the detail for those who need it. A tooltip needs a pointer, which phones do not have | One line for each role |
 | 2026-12-28 | The page says by itself when the month has ended, without asking the API | A tab left open no longer shows an old month as if it were current. A wrong clock can only show the line at the wrong time | - |
 | 2026-12-28 | Load the month again when the tab is shown again, instead of using a timer for midnight | It also picks up changes made in other tabs. A line on the page says when the month has ended | - |

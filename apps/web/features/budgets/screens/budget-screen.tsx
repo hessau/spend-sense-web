@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Stack } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { ErrorNotice, ResourceState, useResource } from "../../../components/finance/shared";
 import { refreshFinancialResources } from "../../../lib/financial-refresh";
@@ -8,7 +8,7 @@ import { budgetApi } from "../api/budget-api";
 import type { MonthBudget } from "../api/models";
 import { explain } from "../logic/explain";
 import { useBudgetFormat } from "../logic/format";
-import { Figures } from "./figures";
+import { MonthView } from "./month";
 import { MonthEnd } from "./month-end";
 import { SetupView } from "./setup";
 import { StartMonthView } from "./start-month";
@@ -18,6 +18,9 @@ async function load(): Promise<{ month?: MonthBudget }> {
   const { current_month } = await budgetApi.settings();
   return current_month ? { month: await budgetApi.month(current_month) } : {};
 }
+
+// For screen readers: the new figures are above the button that was used.
+const hidden = { position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" };
 
 export function BudgetScreen() {
   const budget = useResource(load, [], [], true);
@@ -45,9 +48,10 @@ export function BudgetScreen() {
       {month ? <MonthEnd budget={month} stale={budget.stale} reload={() => finish()} /> : null}
       <ErrorNotice error={notice} />
       {!budget.value || budget.error ? <ResourceState error={budget.error} reload={reload} /> : null}
+      <Box role="status" sx={hidden}>{budget.stale && !budget.error ? "Loading the current values" : month ? "The current values are shown" : ""}</Box>
       {!budget.value ? null
         : !month ? <SetupView {...view} />
-        : month.saved ? <Figures figures={month.figures} />
+        : month.saved ? <MonthView key={month.month} budget={month} {...view} />
         : <StartMonthView key={month.month} budget={month} {...view} />}
     </Stack>
   );

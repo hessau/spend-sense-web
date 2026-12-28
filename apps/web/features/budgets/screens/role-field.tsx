@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, Typography } from "@mui/material";
 import type { AccountRole, RoleChoice } from "../api/models";
 
@@ -17,18 +18,21 @@ export function RoleHelp() {
   );
 }
 
-export function RoleField({ account, value, onChange, required }: {
+export function RoleField({ account, value, onChange, required, chosenRef }: {
   account: string;
   value: AccountRole | null | undefined;
   onChange: (role: AccountRole) => void;
   required?: boolean;
+  /** The chosen role's button. */
+  chosenRef?: Ref<HTMLInputElement>;
 }) {
   return (
     <FormControl component="fieldset" required={required} sx={{ minWidth: 0 }}>
       <FormLabel component="legend">Role of {account}</FormLabel>
       <RadioGroup row value={value ?? null} onChange={(event) => onChange(event.target.value as AccountRole)}>
         {roles.map(({ role, name }) => (
-          <FormControlLabel key={role} value={role} label={name} sx={{ mr: 2, "& .MuiFormControlLabel-asterisk": { display: "none" } }} control={<Radio required={required} />} />
+          <FormControlLabel key={role} value={role} label={name} sx={{ mr: 2, "& .MuiFormControlLabel-asterisk": { display: "none" } }}
+            control={<Radio required={required} slotProps={{ input: { ref: role === value ? chosenRef : undefined } }} />} />
         ))}
       </RadioGroup>
     </FormControl>
