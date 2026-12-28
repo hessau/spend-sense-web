@@ -88,6 +88,25 @@ it("removes an item, which the API answers with no content", async () => {
   expect(sent()).toEqual({ call: "DELETE budget-items/7?expected_version=2", key: null, body: undefined });
 });
 
+it("adds and removes a link, and lists what can be linked", async () => {
+  answer({ id: 5 }, 201);
+  expect(await budgetApi.addLink(7, { transaction_id: 9, amount: "100.50" }, "key-1")).toEqual({ id: 5 });
+  expect(sent()).toEqual({ call: "POST budget-items/7/links", key: "key-1", body: { transaction_id: 9, amount: "100.50" } });
+  backend.mockReset();
+  backend.mockResolvedValue(new Response(null, { status: 204 }));
+  await expect(budgetApi.removeLink(5)).resolves.toBeUndefined();
+  expect(sent()).toEqual({ call: "DELETE budget-links/5", key: null, body: undefined });
+  backend.mockReset();
+  const page = { data: [], pagination: { limit: 20, offset: 40, has_more: false } };
+  backend.mockResolvedValue(Response.json(page));
+  expect(await budgetApi.linkable(7, 40)).toEqual(page);
+  expect(sent().call).toBe("GET budget-items/7/linkable-transactions?limit=20&offset=40");
+  backend.mockReset();
+  answer({ unlinked_amount: "3", links: [] });
+  expect(await budgetApi.transactionLinks(9)).toEqual({ unlinked_amount: "3", links: [] });
+  expect(sent().call).toBe("GET transactions/9/budget-links");
+});
+
 it("passes on the API's refusal", async () => {
   backend.mockResolvedValue(Response.json({ error: { code: "budget_version_conflict", message: "Changed elsewhere." } }, { status: 409 }));
   await expect(budgetApi.removeItem({ id: 7, version: 2 })).rejects.toMatchObject({ status: 409, code: "budget_version_conflict" });
@@ -96,6 +115,7 @@ it("passes on the API's refusal", async () => {
 it.each([
   "budget-settings/1", "budgets/january", "budgets/2027-1", "budgets/2027-01/accounts", "budgets/2027-01/accounts/x",
   "budgets/2027-01/items/7", "budgets/2027-01/other", "budget-items", "budget-items/7/other",
+  "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-links/x", "budget-links/5/other", "transactions/9/other", "transactions/9/budget-links/5",
 ])("does not let %s through", async (path) => {
   expect((await boundary(`/api/backend/${path}`)).status).toBe(404);
   expect(backend).not.toHaveBeenCalled();

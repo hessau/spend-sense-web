@@ -2,7 +2,7 @@ import { authConfigured, getAuth } from "../../../../lib/auth/server";
 import { getApiBaseUrl } from "../../../../lib/env";
 
 const allowed =
-  /^(me\/profile|currencies|account-types|timezones|categories(?:\/\d+(?:\/(?:deactivate|reactivate))?)?|accounts(?:\/\d+(?:\/(?:close|deactivate|reactivate|currencies(?:\/\d+(?:\/(?:deactivate|make-primary))?)?))?)?|transactions(?:\/\d+)?|transfers(?:\/\d+)?|dashboard\/summary|budget-settings|budgets(?:\/\d{4}-\d{2}(?:\/(?:items|accounts\/\d+))?)?|budget-items\/\d+)$/;
+  /^(me\/profile|currencies|account-types|timezones|categories(?:\/\d+(?:\/(?:deactivate|reactivate))?)?|accounts(?:\/\d+(?:\/(?:close|deactivate|reactivate|currencies(?:\/\d+(?:\/(?:deactivate|make-primary))?)?))?)?|transactions(?:\/\d+(?:\/budget-links)?)?|transfers(?:\/\d+)?|dashboard\/summary|budget-settings|budgets(?:\/\d{4}-\d{2}(?:\/(?:items|accounts\/\d+))?)?|budget-items\/\d+(?:\/(?:links|linkable-transactions))?|budget-links\/\d+)$/;
 const cardRoutes = /^(?:billing-schedule-preview|accounts\/\d+\/(?:credit-card-summary|credit-card-settings|credit-impact-preview|installment-preview|installment-plans|statements|unallocated-card-payments)|statements\/\d+(?:\/(?:items|payments|payment-preview|payment-allocations|close))?|installment-plans\/\d+)$/;
 async function handler(
   request: Request,

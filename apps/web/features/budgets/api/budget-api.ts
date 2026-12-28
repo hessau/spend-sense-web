@@ -4,11 +4,14 @@ import type {
   AccountRole,
   BudgetSettings,
   ItemFields,
+  LinkablePage,
   MonthBudget,
+  NewLink,
   SavedItem,
   SavedMonth,
   SetUpBudgets,
   StartMonth,
+  TransactionLinks,
 } from "./models";
 
 // Sending the same key again returns the first answer instead of saving twice.
@@ -30,4 +33,11 @@ export const budgetApi = {
   removeItem: async (item: SavedItem) => {
     await request(`budget-items/${item.id}?expected_version=${item.version}`, { method: "DELETE" });
   },
+  linkable: (itemId: number, offset: number) => request<LinkablePage>(`budget-items/${itemId}/linkable-transactions?limit=20&offset=${offset}`),
+  addLink: (itemId: number, link: NewLink, key: string) => create<{ id: number }>(`budget-items/${itemId}/links`, link, key),
+  /** Removing it twice also succeeds. */
+  removeLink: async (linkId: number) => {
+    await request(`budget-links/${linkId}`, { method: "DELETE" });
+  },
+  transactionLinks: (transactionId: number) => data<TransactionLinks>(`transactions/${transactionId}/budget-links`),
 };
