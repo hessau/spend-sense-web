@@ -2834,6 +2834,71 @@
         ]
       }
     },
+    "/v1/budget-outlook": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "outlook",
+        "responses": {
+          "200": {
+            "description": "The six months after the current one: repeating items and the card payments already known, with their installments. Later card purchases are not in it. Reading never saves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_OutlookResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_setup_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/budget-settings": {
       "get": {
         "tags": [
@@ -2994,6 +3059,69 @@
       }
     },
     "/v1/budgets": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "past_months",
+        "responses": {
+          "200": {
+            "description": "The months before the current one that were started, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_Vec_PastMonthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_setup_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "Budgets"
@@ -3379,6 +3507,102 @@
           },
           "409": {
             "description": "budget_setup_required, budget_month_not_current, budget_month_not_started or idempotency_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/budgets/{month}/results": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "past_month",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "path",
+            "description": "A month before the current one, as YYYY-MM",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was planned in an earlier month, and what was paid or received for it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_MonthResultsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It is not an earlier month, or it was never started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_setup_required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6138,7 +6362,8 @@
           "unpaid_expenses",
           "card_payments_due",
           "remaining_commitments",
-          "projected_money_left"
+          "projected_money_left",
+          "health"
         ],
         "properties": {
           "available_now": {
@@ -6153,6 +6378,11 @@
           "currency_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "health": {
+            "type": "string",
+            "description": "covered: projected_money_left is not negative. needs_reserve: it is, but the reserve covers\nit. short: it is even with the reserve.",
+            "pattern": "^(covered|needs_reserve|short)$"
           },
           "income_expected": {
             "type": "string",
@@ -7502,6 +7732,64 @@
           }
         }
       },
+      "DataEnvelope_MonthResultsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "month",
+              "totals",
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ResultItem"
+                }
+              },
+              "month": {
+                "type": "string",
+                "example": "2026-12"
+              },
+              "totals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ResultTotals"
+                },
+                "description": "One for each currency. Currencies are never added together."
+              }
+            }
+          }
+        }
+      },
+      "DataEnvelope_OutlookResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "months"
+            ],
+            "properties": {
+              "months": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OutlookMonth"
+                },
+                "description": "The months after the current one, in order."
+              }
+            }
+          }
+        }
+      },
       "DataEnvelope_PaymentPreviewResponse": {
         "type": "object",
         "required": [
@@ -8330,6 +8618,29 @@
           }
         }
       },
+      "DataEnvelope_Vec_PastMonthResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "month"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "example": "2026-12"
+                }
+              }
+            }
+          }
+        }
+      },
       "DataEnvelope_Vec_TimezoneResponse": {
         "type": "object",
         "required": [
@@ -8873,6 +9184,107 @@
           }
         }
       },
+      "MonthResultsResponse": {
+        "type": "object",
+        "required": [
+          "month",
+          "totals",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultItem"
+            }
+          },
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultTotals"
+            },
+            "description": "One for each currency. Currencies are never added together."
+          }
+        }
+      },
+      "OutlookFigures": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "currency_code",
+          "income",
+          "expenses",
+          "card_payments",
+          "money_left",
+          "health"
+        ],
+        "properties": {
+          "card_payments": {
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expenses": {
+            "type": "string"
+          },
+          "health": {
+            "type": "string",
+            "description": "As in the current month's figures, with today's reserve.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "income": {
+            "type": "string"
+          },
+          "money_left": {
+            "type": "string",
+            "description": "What the month before leaves, plus income, minus expenses and card_payments. Can be negative."
+          }
+        }
+      },
+      "OutlookMonth": {
+        "type": "object",
+        "required": [
+          "month",
+          "figures"
+        ],
+        "properties": {
+          "figures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutlookFigures"
+            },
+            "description": "One for each currency. Currencies are never added together."
+          },
+          "month": {
+            "type": "string",
+            "example": "2027-02"
+          }
+        }
+      },
+      "OutlookResponse": {
+        "type": "object",
+        "required": [
+          "months"
+        ],
+        "properties": {
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutlookMonth"
+            },
+            "description": "The months after the current one, in order."
+          }
+        }
+      },
       "Pagination": {
         "type": "object",
         "required": [
@@ -8891,6 +9303,18 @@
           "offset": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PastMonthResponse": {
+        "type": "object",
+        "required": [
+          "month"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
           }
         }
       },
@@ -9422,6 +9846,102 @@
           "type": {
             "type": "string",
             "description": "income or expense"
+          }
+        }
+      },
+      "ResultItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "category_id",
+          "currency_id",
+          "currency_code",
+          "expected_date",
+          "included",
+          "status",
+          "planned_amount",
+          "linked_amount",
+          "carried_over"
+        ],
+        "properties": {
+          "carried_over": {
+            "type": "boolean",
+            "description": "What was left moved to a later month."
+          },
+          "category_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expected_date": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "included": {
+            "type": "boolean",
+            "description": "An item that is not included counts in no total."
+          },
+          "linked_amount": {
+            "type": "string",
+            "description": "What was paid or received for it in this month. Can be more than planned."
+          },
+          "name": {
+            "type": "string"
+          },
+          "planned_amount": {
+            "type": "string",
+            "description": "What was planned for this month. For an item carried over to it, what was still left then."
+          },
+          "status": {
+            "type": "string",
+            "description": "unpaid, partially_paid or paid. For income, paid means received."
+          },
+          "type": {
+            "type": "string",
+            "description": "income or expense"
+          }
+        }
+      },
+      "ResultTotals": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "currency_code",
+          "planned_income",
+          "received_income",
+          "planned_expenses",
+          "paid_expenses"
+        ],
+        "properties": {
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paid_expenses": {
+            "type": "string"
+          },
+          "planned_expenses": {
+            "type": "string"
+          },
+          "planned_income": {
+            "type": "string"
+          },
+          "received_income": {
+            "type": "string"
           }
         }
       },

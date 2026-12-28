@@ -6,7 +6,9 @@ import type {
   ItemFields,
   LinkablePage,
   MonthBudget,
+  MonthResults,
   NewLink,
+  OutlookMonth,
   SavedItem,
   SavedMonth,
   SetUpBudgets,
@@ -25,6 +27,11 @@ export const budgetApi = {
   setUp: (input: SetUpBudgets, key: string) => create<SavedMonth>("budget-settings", input, key),
   startMonth: (input: StartMonth, key: string) => create<SavedMonth>("budgets", input, key),
   month: (month: string) => data<MonthBudget>(`budgets/${month}`),
+  /** The six months after the current one. */
+  outlook: async () => (await data<{ months: OutlookMonth[] }>("budget-outlook")).months,
+  /** The earlier months that were started, newest first. */
+  pastMonths: async () => (await data<{ month: string }[]>("budgets")).map(({ month }) => month),
+  results: (month: string) => data<MonthResults>(`budgets/${month}/results`),
   changeRole: (month: string, accountId: number, role: AccountRole, expected_version: number) =>
     data<SavedMonth>(`budgets/${month}/accounts/${accountId}`, { method: "PATCH", json: { role, expected_version } }),
   addItem: (month: string, input: ItemFields, key: string) => create<SavedItem>(`budgets/${month}/items`, input, key),

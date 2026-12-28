@@ -16,7 +16,7 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 const account = (id: number, name: string, category = "transactional", status = "active") => ({ id, name, category, status });
 const figures = (currency_id: number, currency_code: string, projected_money_left: string) => ({
   currency_id, currency_code, projected_money_left, available_now: "20000", reserve: "1000", income_expected: "10000.5",
-  planned_expenses: "8000", unpaid_expenses: "8000", card_payments_due: "500", remaining_commitments: "8500",
+  planned_expenses: "8000", unpaid_expenses: "8000", card_payments_due: "500", remaining_commitments: "8500", health: "covered" as const,
 });
 const forecast: MonthBudget = {
   month: "2027-01", timezone: "America/Mexico_City", saved: false, version: null, cards: [], items: [], unfinished_items: [], repeating_items: [],

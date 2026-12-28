@@ -42,6 +42,32 @@ export type BudgetFigures = InCurrency & {
   card_payments_due: string;
   remaining_commitments: string;
   projected_money_left: string;
+  health: Health;
+};
+/** Whether the money covers the plan: yes, only with the reserve, or not even then. */
+export type Health = "covered" | "needs_reserve" | "short";
+export type OutlookMonth = {
+  month: string;
+  figures: (InCurrency & {
+    income: string;
+    expenses: string;
+    card_payments: string;
+    /** Starts from what the month before leaves. */
+    money_left: string;
+    health: Health;
+  })[];
+};
+export type MonthResults = {
+  month: string;
+  totals: (InCurrency & { planned_income: string; received_income: string; planned_expenses: string; paid_expenses: string })[];
+  items: (InCurrency & Pick<ItemFields, "type" | "name" | "category_id" | "expected_date" | "included"> & {
+    id: number;
+    status: ItemStatus;
+    /** Only this month's part of an item that was carried over. */
+    planned_amount: string;
+    linked_amount: string;
+    carried_over: boolean;
+  })[];
 };
 export type BudgetAccount = {
   account_id: number;
