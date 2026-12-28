@@ -57,6 +57,13 @@ export type OutlookMonth = {
     health: Health;
   })[];
 };
+export type Purchase = { currency_id: number; amount: string; first_month: string; payments: number };
+export type PurchasePreview = InCurrency & {
+  /** That of the worst month. */
+  health: Health;
+  health_without: Health;
+  months: { month: string; payment: string; money_left_without: string; money_left_with: string; health: Health }[];
+};
 export type MonthResults = {
   month: string;
   totals: (InCurrency & { planned_income: string; received_income: string; planned_expenses: string; paid_expenses: string })[];

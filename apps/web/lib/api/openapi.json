@@ -2899,6 +2899,91 @@
         ]
       }
     },
+    "/v1/budget-purchase-preview": {
+      "post": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "purchase_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPurchase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What each month would have left with and without the purchase. Nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PurchasePreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or a first payment that is not in the current month or one of the next 12",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_setup_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/budget-settings": {
       "get": {
         "tags": [
@@ -7993,6 +8078,50 @@
           }
         }
       },
+      "DataEnvelope_PurchasePreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "currency_id",
+              "currency_code",
+              "health",
+              "health_without",
+              "months"
+            ],
+            "properties": {
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "health": {
+                "type": "string",
+                "description": "The worst of the months with the purchase.",
+                "pattern": "^(covered|needs_reserve|short)$"
+              },
+              "health_without": {
+                "type": "string",
+                "description": "The worst of the same months without it.",
+                "pattern": "^(covered|needs_reserve|short)$"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PurchasePreviewMonth"
+                },
+                "description": "From the current month to the last payment, and never less than six months after this one."
+              }
+            }
+          }
+        }
+      },
       "DataEnvelope_SavedItemResponse": {
         "type": "object",
         "required": [
@@ -9749,6 +9878,39 @@
         },
         "additionalProperties": false
       },
+      "PreviewPurchase": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "amount",
+          "first_month",
+          "payments"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The whole price: above zero, with no more decimals than the currency has.",
+            "example": "12000"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_month": {
+            "type": "string",
+            "description": "The month of the first payment, as YYYY-MM: the current one or one of the next 12.",
+            "example": "2027-01"
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int32",
+            "description": "One payment each month, without interest.",
+            "maximum": 24,
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "PreviewResponse": {
         "type": "object",
         "required": [
@@ -9801,6 +9963,75 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserResponse"
+          }
+        }
+      },
+      "PurchasePreviewMonth": {
+        "type": "object",
+        "required": [
+          "month",
+          "payment",
+          "money_left_without",
+          "money_left_with",
+          "health"
+        ],
+        "properties": {
+          "health": {
+            "type": "string",
+            "description": "Of money_left_with, as in the current month's figures.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "money_left_with": {
+            "type": "string",
+            "description": "money_left_without less every payment up to this month. Can be negative."
+          },
+          "money_left_without": {
+            "type": "string",
+            "description": "Can be negative."
+          },
+          "month": {
+            "type": "string",
+            "example": "2027-01"
+          },
+          "payment": {
+            "type": "string",
+            "description": "What is paid for the purchase in this month. Can be 0."
+          }
+        }
+      },
+      "PurchasePreviewResponse": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "currency_code",
+          "health",
+          "health_without",
+          "months"
+        ],
+        "properties": {
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "health": {
+            "type": "string",
+            "description": "The worst of the months with the purchase.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "health_without": {
+            "type": "string",
+            "description": "The worst of the same months without it.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchasePreviewMonth"
+            },
+            "description": "From the current month to the last payment, and never less than six months after this one."
           }
         }
       },

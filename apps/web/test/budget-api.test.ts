@@ -70,6 +70,13 @@ it("reads the months ahead and the earlier ones", async () => {
   }
 });
 
+it("previews a purchase without a key, because nothing is saved", async () => {
+  const purchase = { currency_id: 1, amount: "100", first_month: "2027-02", payments: 3 };
+  answer({ health: "covered" });
+  expect(await budgetApi.previewPurchase(purchase)).toEqual({ health: "covered" });
+  expect(sent()).toEqual({ call: "POST budget-purchase-preview", key: null, body: purchase });
+});
+
 it("sets up, starts a month and adds an item with the key it was given", async () => {
   const setup = { timezone: "America/Mexico_City", account_roles: roles };
   const start = { month: "2027-01", account_roles: roles };
@@ -133,7 +140,7 @@ it("passes on the API's refusal", async () => {
 
 it.each([
   "budget-settings/1", "budgets/january", "budgets/2027-1", "budgets/2027-01/accounts", "budgets/2027-01/accounts/x",
-  "budgets/2027-01/items/7", "budgets/2027-01/other", "budgets/2027-01/results/1", "budgets/results", "budget-outlook/1", "budget-items", "budget-items/7/other",
+  "budgets/2027-01/items/7", "budgets/2027-01/other", "budgets/2027-01/results/1", "budgets/results", "budget-outlook/1", "budget-purchase-preview/1", "budget-purchase", "budget-items", "budget-items/7/other",
   "budget-items/7/links/5", "budget-items/x/links", "budget-items/7/carry-over/1", "budget-items/carry-over", "budget-links", "budget-links/x", "budget-links/5/other", "transactions/9/other", "transactions/9/budget-links/5",
 ])("does not let %s through", async (path) => {
   expect((await boundary(`/api/backend/${path}`)).status).toBe(404);
