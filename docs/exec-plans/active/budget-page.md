@@ -84,17 +84,24 @@ Run `./scripts/verify` at each step, and `./scripts/verify-full` at the end of t
 - [x] Step 2 (December 28, 2026)
 - [x] Step 3 (December 28, 2026)
 - [x] Step 4 (December 28, 2026)
-- [ ] Step 5
+- [x] Step 5 (December 28, 2026)
+- [x] The budget migration on a throwaway database that already has data (December 28, 2026)
+- [ ] The browser test with a real Auth0 test user. The owner accepts the stand-in sign-in for now, and the API project's passing GitHub checks instead of its `verify-full` (December 28, 2026)
 
 ## Surprises & Discoveries
 
 - The import rule between features does not exist yet; it is part of the refactor's first slice. Until then, reviews check that budgets import no other feature.
+- A browser in a time zone the API does not offer gets no suggestion, and setup waits for a choice.
+- The browser test ran against the real API code with a stand-in sign-in service, because the owner was away. It covered setup, a month not started and a month already started, on desktop and phone.
+- Two existing card browser tests fail when the payment dates load slowly: they press **Save card** before the dates arrive. They are fixed in a pull request of their own.
 
 ## Decision Log
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-27 | Build budgets in the new folder structure, before the refactor is finished | New code would otherwise have to move later | - |
+| 2026-12-28 | The browser test continues from wherever its user is | Setup happens once for each user and starting once a month, so a second run cannot repeat them | - |
+| 2026-12-28 | The browser test compares the page's totals with what the API sent, not with an earlier total | It can then run at the same time as other tests with the same user. The exact effect of an item is tested in the API project | - |
 | 2026-12-28 | A new item starts with the currency of the last one added in that browser. The first time, it asks if there is more than one | A wrong currency changes the figures without the user noticing | - |
 | 2026-12-28 | An added item whose answer was lost can be retried after its month ends, and the page says when it was saved there | It would otherwise be missing from the new month without a reason | - |
 | 2026-12-28 | When an edit is refused because the item changed elsewhere, its dialog closes and the list shows the current values | Merging two edits would need rules nobody agreed on. The user types the edit again | - |
