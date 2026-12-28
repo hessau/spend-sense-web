@@ -28,7 +28,7 @@ export function RoleField({ account, value, onChange, required }: {
       <FormLabel component="legend">Role of {account}</FormLabel>
       <RadioGroup row value={value ?? null} onChange={(event) => onChange(event.target.value as AccountRole)}>
         {roles.map(({ role, name }) => (
-          <FormControlLabel key={role} value={role} label={name} required={false} sx={{ mr: 2 }} control={<Radio required={required} />} />
+          <FormControlLabel key={role} value={role} label={name} sx={{ mr: 2, "& .MuiFormControlLabel-asterisk": { display: "none" } }} control={<Radio required={required} />} />
         ))}
       </RadioGroup>
     </FormControl>
