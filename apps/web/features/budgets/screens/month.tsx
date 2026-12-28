@@ -8,7 +8,7 @@ import { Items } from "./items";
 export function MonthView({ budget, stale, finish }: {
   budget: MonthBudget & { saved: true };
   stale: boolean;
-  finish: (error?: unknown) => void;
+  finish: (error?: unknown, news?: string) => void;
 }) {
   const change = useChange(finish);
   return (

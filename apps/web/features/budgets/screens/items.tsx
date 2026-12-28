@@ -5,6 +5,7 @@ import { useFinance } from "../../../components/finance/workspace";
 import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, ItemFields, ItemType, MonthBudget } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
+import { keepCurrency } from "../logic/last-currency";
 import type { useChange } from "../logic/use-change";
 import { useCreate } from "../logic/use-create";
 import { amountStyle } from "./figures";
@@ -19,14 +20,23 @@ export function Items({ budget, stale, change, finish }: {
   budget: MonthBudget;
   stale: boolean;
   change: ReturnType<typeof useChange>;
-  finish: (error?: unknown) => void;
+  finish: (error?: unknown, news?: string) => void;
 }) {
-  const { categories } = useFinance();
+  const { categories, userId } = useFinance();
   const format = useBudgetFormat();
   const [asked, setAsked] = useState<ItemType>();
   // The month goes with the item, so that a lost answer can still be found out after the month ends.
-  const adding = useCreate<{ month: string; item: ItemFields }>("budget:item", ({ month, item }, key) => budgetApi.addItem(month, item, key),
-    (error) => { setAsked(undefined); finish(error); });
+  type Addition = { month: string; item: ItemFields };
+  const sent = useRef<Addition>(undefined);
+  const adding = useCreate<Addition>("budget:item", (addition, key) => {
+    sent.current = addition;
+    return budgetApi.addItem(addition.month, addition.item, key);
+  }, (error) => {
+    setAsked(undefined);
+    // It is not in the list that is shown, so say where it went.
+    const late = !error && sent.current && sent.current.month !== budget.month ? sent.current : undefined;
+    finish(error, late && `“${late.item.name}” was saved in ${format.month(late.month)}, which has ended.`);
+  });
   // An addition whose outcome is still unknown opens by itself, so that it can be retried.
   const add = asked ?? adding.original?.item.type;
   const [edit, setEdit] = useState<BudgetItem>();
@@ -37,7 +47,10 @@ export function Items({ budget, stale, change, finish }: {
   const headings = useRef<Partial<Record<ItemType, HTMLElement | null>>>({});
   const disabled = stale || change.busy;
   // Unlike `disabled`, this keeps the focus on the button while the current values load.
-  const action = (run: () => void) => ({ "aria-disabled": disabled, onClick: () => { if (!disabled) run(); } });
+  const action = (run: () => void) => ({
+    "aria-disabled": disabled, onClick: () => { if (!disabled) run(); },
+    sx: { "&[aria-disabled=true]": { opacity: 0.4, cursor: "default" } },
+  });
 
   async function saveEdit(item: BudgetItem, fields: ItemFields) {
     setProblem(undefined);
@@ -93,7 +106,7 @@ export function Items({ budget, stale, change, finish }: {
       })}
       {add ? <ItemDialog budget={budget} month={adding.original?.month} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original?.item}
         busy={adding.busy} locked={!!adding.original} error={adding.error}
-        onSubmit={(item) => { setAsked(add); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
+        onSubmit={(item) => { setAsked(add); keepCurrency(userId, item.currency_id); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
       {edit ? <ItemDialog budget={budget} title={`Edit ${edit.name}`} type={edit.type} values={edit}
         busy={change.busy} error={problem}
         onSubmit={(fields) => void saveEdit(edit, fields)} onClose={() => setEdit(undefined)} /> : null}
