@@ -29,7 +29,7 @@ let answers: Record<string, unknown>;
 
 beforeEach(() => {
   answers = {
-    "budget-outlook": { months },
+    "budget-outlook": { months, closing_pending: false, roles_missing: false },
     budgets: [{ month: "2026-12" }, { month: "2026-10" }],
     "budgets/2026-12/results": results("2026-12"),
     "budgets/2026-10/results": results("2026-10", []),
@@ -56,7 +56,15 @@ it("shows each currency's months apart, with what they leave and their health", 
   const dollars = within(screen.getByRole("region", { name: "Next months in USD" }));
   expect(dollars.getAllByRole("heading", { level: 3 }).map(text)).toEqual(["marzo de 2027"]);
   expect(dollars.getByText("Not enough, even with your reserve")).toBeInTheDocument();
-  expect(screen.getByText(/New card purchases and one-time items are not included/)).toBeInTheDocument();
+  expect(screen.getByText(/leaves out new card purchases, one-time items of later months, and what you have not carried over/)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("says when the months ahead are not complete", async () => {
+  answers["budget-outlook"] = { months, closing_pending: true, roles_missing: true };
+  show(<OutlookScreen />);
+  expect(await screen.findByText(/A card has a bill to close/)).toBeInTheDocument();
+  expect(screen.getByText(/Some accounts have no role this month/)).toBeInTheDocument();
 });
 
 it("opens the newest past month, and another when it is chosen", async () => {

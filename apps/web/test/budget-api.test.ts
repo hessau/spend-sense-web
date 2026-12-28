@@ -3,6 +3,8 @@ import { DELETE, GET, PATCH, POST } from "../app/api/backend/[...path]/route";
 import { budgetApi } from "../features/budgets/api/budget-api";
 
 // Each call goes through the real server boundary, so a route missing from its list fails here.
+import { purchaseLimits } from "../features/budgets/api/models";
+import contract from "../lib/api/openapi.json";
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("../lib/auth/server", () => ({ authConfigured: () => true, getAuth: () => auth }));
 vi.mock("../lib/env", () => ({ getApiBaseUrl: () => "http://backend.test" }));
@@ -59,7 +61,7 @@ it("reads the settings and the month", async () => {
 
 it("reads the months ahead and the earlier ones", async () => {
   for (const [run, call, value, expected] of [
-    [() => budgetApi.outlook(), "GET budget-outlook", { months: [{ month: "2027-02", figures: [] }] }, [{ month: "2027-02", figures: [] }]],
+    [() => budgetApi.outlook(), "GET budget-outlook", { months: [], closing_pending: false }, { months: [], closing_pending: false }],
     [() => budgetApi.pastMonths(), "GET budgets", [{ month: "2026-12" }], ["2026-12"]],
     [() => budgetApi.results("2026-12"), "GET budgets/2026-12/results", { month: "2026-12" }, { month: "2026-12" }],
   ] as const) {
@@ -68,6 +70,12 @@ it("reads the months ahead and the earlier ones", async () => {
     expect(await run()).toEqual(expected);
     expect(sent().call).toBe(call);
   }
+});
+
+it("offers the purchase limits of the contract", () => {
+  const { payments, first_month } = contract.components.schemas.PreviewPurchase.properties;
+  expect([payments.minimum, payments.maximum]).toEqual([1, purchaseLimits.payments]);
+  expect(first_month.description).toContain(`one of the next ${purchaseLimits.monthsAhead}.`);
 });
 
 it("previews a purchase without a key, because nothing is saved", async () => {
