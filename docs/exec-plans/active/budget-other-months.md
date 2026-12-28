@@ -52,6 +52,7 @@ The owner asked for this plan to be written and built without waiting, so every 
 | 2026-12-28 | D5: health is one of three short sentences, with a color | Words say what a color or score cannot. The alternative was a score | - |
 | 2026-12-28 | D15: a past month shows plan and payments | They are saved facts. The alternative was to rebuild old balances too | - |
 | 2026-12-28 | D16: the outlook is read only | The alternative was to plan items in future months | - |
+| 2026-12-28 | D24: a notice says when a bill waits to be closed or an account has no role | The figures are then not complete. The alternative was to show them without a hint | - |
 | 2026-12-28 | D18: two pages of their own, reached from the budget page | The budget page is already long, and the phone's menu bar is full. The alternative was to add sections to the budget page | - |
 | 2026-12-28 | D19: the server boundary passes `budget-outlook` and `budgets/{month}/results`, and nothing near them | The pages cannot reach the API otherwise. `GET budgets` already passed, because the address is that of starting a month | - |
 
