@@ -30,9 +30,9 @@ export const budgetApi = {
   startMonth: (input: StartMonth, key: string) => create<SavedMonth>("budgets", input, key),
   month: (month: string) => data<MonthBudget>(`budgets/${month}`),
   /** The six months after the current one. */
-  Outlook,
-  Purchase,
-  PurchasePreview,
+  outlook: () => data<Outlook>("budget-outlook"),
+  /** Saves nothing, so it needs no key. */
+  previewPurchase: (purchase: Purchase) => data<PurchasePreview>("budget-purchase-preview", { method: "POST", json: purchase }),
   /** The earlier months that were started, newest first. */
   pastMonths: async () => (await data<{ month: string }[]>("budgets")).map(({ month }) => month),
   results: (month: string) => data<MonthResults>(`budgets/${month}/results`),
