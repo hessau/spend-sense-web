@@ -258,6 +258,25 @@ describe("card purchase warnings", () => {
     expect(screen.queryByText(/“Chair”/)).not.toBeInTheDocument();
     expect(screen.getByText(/linked to a planned item/)).toBeInTheDocument();
   });
+  it("unlocks a lost purchase when its retry proves that nothing was saved", async () => {
+    mocks.params = planned({});
+    mocks.data.mockRejectedValueOnce(new ApiError(0, { code: "network_error" }))
+      .mockRejectedValueOnce(new ApiError(401))
+      .mockRejectedValueOnce(new ApiError(409, { code: "budget_month_not_current", message: "The month has ended." }));
+    purchase();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
+    const retry = () => screen.findByRole("button", { name: "Retry original operation" });
+    await userEvent.click(await retry());
+    // Signing in again says nothing about the original, so it is kept.
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(sessionStorage).toHaveLength(1);
+    await userEvent.click(await retry());
+    expect(await screen.findByText("The month has ended.")).toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+    expect(screen.queryByText(/Original purchase/)).not.toBeInTheDocument();
+  });
   it.each([
     ["planned income", { type: "income" }, true],
     ["a planned expense when card pages are off", {}, false],
