@@ -85,7 +85,7 @@ it("lists income and expenses apart, each with its category, date and amount", a
   show();
   const expenses = within(await screen.findByRole("region", { name: "Expenses" }));
   expect(expenses.getByRole("heading", { name: "Rent" })).toBeInTheDocument();
-  expect(expenses.getByText(/MXN.8,000\.50/)).toBeInTheDocument();
+  expect(expenses.getByText(/^MXN.8,000\.50$/)).toBeInTheDocument();
   expect(expenses.getByText(/Housing · 15 ene/)).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Income" })).getByText("No income planned yet.")).toBeInTheDocument();
 });
@@ -364,7 +364,7 @@ it("edits an item from the version that was opened", async () => {
   await closed();
   const { type: kind, name, category_id, currency_id, expected_date, included } = rent;
   expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, amount: "9000", expected_version: 2 }]]);
-  expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
+  expect(await screen.findByText(/^MXN.9,000\.00$/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Edit Rent" })).toHaveFocus();
 });
 
@@ -386,7 +386,7 @@ it("shows the current values when the item changed in another tab", async () => 
   await press("Save");
   await closed();
   expect(screen.getByText(/changed in another tab/)).toBeInTheDocument();
-  expect(await screen.findByText(/MXN.7,000\.00/)).toBeInTheDocument();
+  expect(await screen.findByText(/^MXN.7,000\.00$/)).toBeInTheDocument();
   await ready("Exclude Rent");
   await press("Exclude Rent");
   expect(change).toHaveBeenLastCalledWith({ included: false, expected_version: 5 });
@@ -401,7 +401,7 @@ it("shows what was saved when the answer to an edit is lost", async () => {
   await press("Save");
   await closed();
   expect(screen.getByText(/The response was lost/)).toBeInTheDocument();
-  expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
+  expect(await screen.findByText(/^MXN.9,000\.00$/)).toBeInTheDocument();
   expect(change).toHaveBeenCalledOnce();
 });
 
