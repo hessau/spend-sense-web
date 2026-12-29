@@ -1,7 +1,7 @@
 # Carry unfinished items over
 
-**Status:** Building
-**Updated:** December 28, 2026
+**Status:** Building; changed on December 29, 2026 after the owner's audit
+**Updated:** December 29, 2026
 
 ## Purpose
 
@@ -12,12 +12,13 @@ When a new month starts, a person sees what the last one left unpaid. They can m
 **Included**
 
 - On the budget page, a list of what the last month left unfinished, below this month's items
-- For each one: Carry over, Record payment, and Link transaction
+- A box to choose each one, one box for all, and one button that carries over what is chosen
+- For each one: Record payment and Link transaction
 - On a transaction's page, those items can be chosen too
 
 **Not included**
 
-- Dismissing an item, carrying several over at once, and opening the earlier month (slice 5)
+- Dismissing an item, and opening the earlier month (slice 5)
 
 ## Steps
 
@@ -28,7 +29,8 @@ Each step is its own PR, built on slice 3's. The API's PRs merge and deploy firs
 
 ## How we know it works
 
-- Rent left with 3,000 unpaid in January is listed in February with that amount. Carry over moves it to February's expenses.
+- Rent left with 3,000 unpaid in January is listed in February with that amount. Carrying it over moves it to February's expenses.
+- Several are carried over at once. If one changed meanwhile, none moves, and the page shows the current values.
 - Paying it late, or linking a payment, takes it off the list without moving it.
 - February's own rent and January's have different names for screen readers.
 - `./scripts/verify` passes at each step.
@@ -48,9 +50,10 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
-| 2026-12-28 | D4: carrying over is a button on each item | Money planned for food and never needed should not come along by itself. The alternative was to carry everything | - |
+| 2026-12-29 | Boxes to choose items, and one button | The owner's choice in the audit: one by one is too much work with many items | A button on each item |
+| 2026-12-28 | D4: nothing is carried over by itself | Money planned for food and never needed should not come along. The alternative was to carry everything | - |
 | 2026-12-28 | D10: it asks nothing first | The item is expected today, and its date can be edited afterwards. The alternative was to ask for a date | - |
-| 2026-12-28 | D14: the server boundary passes `budget-items/{id}/carry-over` and nothing near it | The page cannot reach the API otherwise. Without it, step 2 cannot be used | - |
+| 2026-12-28 | D14: the server boundary passes `budgets/{month}/carry-overs` and nothing near it | The page cannot reach the API otherwise. Without it, step 2 cannot be used | - |
 | 2026-12-28 | D13: no dismiss button | The list shows only the last started month, so it empties by itself. The alternative was to save which ones were dismissed | - |
 
 ## Outcomes & Retrospective

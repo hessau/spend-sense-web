@@ -82,7 +82,7 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
     }).toPass({ timeout: 15_000 });
 
     // The API saves the item, but its answer never arrives.
-    await page.route("**/api/backend/budgets/*/items", async (route) => {
+    await page.route("**/api/backend/budget-templates", async (route) => {
       await route.fetch();
       await route.abort();
     }, { times: 1 });
@@ -92,14 +92,13 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
     await dialog.getByLabel("Category").selectOption({ label: category.name });
     await dialog.getByLabel("Currency").selectOption({ label: currency.code });
     await dialog.getByLabel("Amount").fill("1200");
-    await dialog.getByRole("button", { name: "Choose expected date" }).click();
-    await page.getByRole("gridcell", { name: /^15 / }).click();
-    await dialog.getByLabel("Repeats every month").check();
+    await dialog.getByLabel("Repeats").selectOption("Every month");
+    await dialog.getByLabel("Day").selectOption("15");
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.getByRole("button", { name: "Retry original request" }).click();
     await expect(listed).toHaveCount(1);
     await shows({ amount: 1200, included: true });
-    expect(sent!.items.find(({ name }) => name === expense)!.repeats).toBe(true);
+    expect(sent!.items.find(({ name }) => name === expense)!.repeats?.day).toBe(15);
 
     await page.getByRole("button", { name: `Exclude ${expense}` }).click();
     await shows({ amount: 1200, included: false });
@@ -114,7 +113,7 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
     await expect(page.getByRole("region", { name: "Expenses" })).toContainText("1,300.50");
 
     await page.getByRole("button", { name: `Remove ${expense}` }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "From now on" }).click();
     await expect(listed).toHaveCount(0);
     await shows(undefined);
     // On a phone too, nothing is wider than the screen.
@@ -161,6 +160,7 @@ test("pays a planned expense with a new transaction, then moves the link", async
 
     await payments.getByRole("link", { name }).click();
     await page.getByRole("button", { name: `Unlink ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Unlink" }).click();
     await expect(page.getByText("Not linked to a planned item.")).toBeVisible();
     expect(await saved()).toEqual({ status: "unpaid", linked: 0, unpaid: 1200 });
 

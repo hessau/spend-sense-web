@@ -15,12 +15,13 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 }) }));
 
 const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", category_id: 2, currency_id: 1, currency_code: "MXN",
-  amount: "8000", expected_date: "2027-01-15", included: true, repeats: false, status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000", links: [] };
+  amount: "8000", expected_date: "2027-01-15", included: true, repeats: null, status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000", links: [] };
 // The API's answers, which the page must show as they are.
 const partly: BudgetItem = { ...rent, status: "partially_paid", linked_amount: "5000", on_card_amount: "700", unpaid_amount: "3111",
   links: [{ id: 5, transaction_id: 9, description: "Landlord", transaction_date: "2027-01-10T18:00:00Z", amount: "5000", on_card: true }] };
 const row = (id: number, description: string): LinkableTransaction =>
   ({ id, description, account_name: "Wallet", transaction_date: "2027-01-10T18:00:00Z", amount: "6000", unlinked_amount: "5000.5" });
+const account = (account_id: number, role: "available" | "reserve") => ({ account_id, role, name: `Account ${account_id}`, balances: [] });
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
 const link = vi.fn();
@@ -37,7 +38,7 @@ beforeEach(() => {
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown; headers: Record<string, string> }) => {
     if (path === "budget-items/7/links") return link(options!.json, options!.headers["Idempotency-Key"]);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: "2027-01" };
-    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures: [], items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
+    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [account(4, "available"), account(5, "reserve")], cards: [], figures: [], items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);
@@ -80,7 +81,7 @@ it("opens the transaction form with what is left to pay", async () => {
   show();
   const href = (await screen.findByRole("link", { name: "Record payment for Rent" })).getAttribute("href")!;
   expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({ budget_item_id: "7", description: "Rent", type: "expense",
-    amount: "3111", currency_id: "1", category_id: "2", returnTo: "/budgets" });
+    amount: "3111", currency_id: "1", category_id: "2", accounts: "4", returnTo: "/budgets" });
 });
 
 it("links part of a transaction, starting from all that is left of it", async () => {
@@ -153,6 +154,14 @@ it("unlinks a transaction and keeps the focus on the page", async () => {
   items = [partly];
   show();
   await press("Unlink Landlord from Rent");
+  const question = () => within(screen.getByRole("dialog", { name: "Unlink “Landlord” from “Rent”?" }));
+  expect(question().getByText(/MXN.5,000\.00 will no longer count/)).toBeInTheDocument();
+  await press("Keep it");
+  await closed();
+  expect(unlink).not.toHaveBeenCalled();
+  await press("Unlink Landlord from Rent");
+  await userEvent.click(question().getByRole("button", { name: "Unlink" }));
+  await closed();
   expect(await screen.findByText("Unpaid")).toBeInTheDocument();
   expect(unlink.mock.calls).toEqual([["budget-links/5"]]);
   expect(screen.queryByRole("list", { name: "Transactions for Rent" })).not.toBeInTheDocument();

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Alert, Box, Stack } from "@mui/material";
+import NextLink from "next/link";
+import { Alert, Box, Button, Stack } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { ErrorNotice, ResourceState, useResource } from "../../../components/finance/shared";
 import { refreshFinancialResources } from "../../../lib/financial-refresh";
@@ -50,7 +51,8 @@ export function BudgetScreen() {
   return (
     <Stack spacing={3}>
       <PageHeader title="Budget" eyebrow={month && format.month(month.month)}
-        description="See how much money should be left at the end of the month. Plans do not move money." />
+        description="See how much money should be left at the end of the month. Plans do not move money."
+        actions={month ? <Button component={NextLink} href="/budgets/repeating">Repeating items</Button> : null} />
       {month ? <MonthEnd budget={month} stale={budget.stale} reload={() => finish()} /> : null}
       <ErrorNotice error={notice} />
       {news ? <Alert severity="info">{news}</Alert> : null}
