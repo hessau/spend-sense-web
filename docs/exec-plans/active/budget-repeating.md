@@ -54,8 +54,8 @@ The owner asked for the first version to be built without waiting, and audited i
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-29 | D20: "From now on" with nothing changed saves nothing, and the form says so | The API copies only what was changed, so later months would not change. The alternative was to close the form as if they had | - |
-| 2026-12-29 | D21: what is added on the "Repeating items" page never enters the current month, and the page says so | It starts with the next month started. To have it this month too, add it on the budget page. The alternative was to ask each time | - |
-| 2026-12-29 | D21, on the budget page: a yearly item of another month is saved, and a message says when it comes | It is not in the month on screen, so it would look lost. The alternative was to refuse it here | - |
+| 2026-12-29 | D26: what is added on the "Repeating items" page never enters the current month, and the page says so | It starts with the next month started. To have it this month too, add it on the budget page. The alternative was to ask each time | - |
+| 2026-12-29 | D21: a yearly item of another month is saved, and a message says when it comes | It is not in the month on screen, so it would look lost. The alternative was to refuse it here | - |
 | 2026-12-29 | What repeats is kept apart from the items, with its own page | The owner chose it: a change for one month must not carry on, and something yearly can be stopped at any time | A "Repeats every month" mark on the item |
 | 2026-12-29 | When editing, "Only this month" is chosen at first | It changes the least | - |
 | 2026-12-29 | Day 31 is called "Last day" | That is what the API makes of it in every month, and it is what a person paid at the end of the month looks for | - |
