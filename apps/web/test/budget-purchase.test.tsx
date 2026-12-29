@@ -5,6 +5,7 @@ import { SpendSenseProvider } from "@spendsense/financial-components";
 import type { PurchasePreview } from "../features/budgets/api/models";
 import { PurchaseScreen } from "../features/budgets/screens/purchase-screen";
 import { ApiError } from "../lib/api/client";
+import { localDateTime } from "../lib/finance";
 
 const mocks = vi.hoisted(() => ({ data: vi.fn(), cardsEnabled: true }));
 vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: vi.fn() }));
@@ -141,6 +142,7 @@ it("asks a card for its own months, and shows it beside each payment", async () 
   expect(card).toEqual({ account_id: 3, purchase_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   expect(screen.queryByText(/credit limit/)).not.toBeInTheDocument();
   expect(screen.getByText(/record the purchase on the card when you buy it/)).toBeInTheDocument();
+  expect(screen.queryByText(/You can choose the date in the form/)).not.toBeInTheDocument();
   const href = screen.getByRole("link", { name: "Record the purchase" }).getAttribute("href")!;
   expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({
     type: "expense", account_id: "3", amount: "100", date: card.purchase_date, installments: "3", returnTo: "/budgets" });
@@ -156,7 +158,7 @@ it("warns when the card's limit is passed, and offers no form while card pages a
   expect(screen.queryByRole("link", { name: "Record the purchase" })).not.toBeInTheDocument();
 });
 
-it("offers the card form only on the day of the purchase", async () => {
+it("offers the card form for a later purchase too, starting at today", async () => {
   preview.mockResolvedValue({ ...answer, card: { account_id: 3, name: "Visa", over_limit_amount: null } });
   await fill();
   await userEvent.selectOptions(pay(), "Visa");
@@ -165,8 +167,11 @@ it("offers the card form only on the day of the purchase", async () => {
   await userEvent.click(screen.getAllByRole("gridcell").find((cell) => cell.textContent === "15")!);
   await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
   await check();
-  expect(await screen.findByText(/record the purchase on the card when you buy it/)).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Record the purchase" })).not.toBeInTheDocument();
+  expect(await screen.findByText("Record it when you buy it. You can choose the date in the form.")).toBeInTheDocument();
+  const today = localDateTime().slice(0, 10);
+  expect(preview.mock.calls[0]![0].card!.purchase_date > today).toBe(true);
+  const href = screen.getByRole("link", { name: "Record the purchase" }).getAttribute("href")!;
+  expect(new URLSearchParams(href.split("?")[1]).get("date")).toBe(today);
 });
 
 it("goes back to cash when the currency changes to one the card does not have", async () => {
