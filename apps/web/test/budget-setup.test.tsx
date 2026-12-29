@@ -19,7 +19,7 @@ const figures = (currency_id: number, currency_code: string, projected_money_lef
   planned_expenses: "8000", unpaid_expenses: "8000", card_payments_due: "500", remaining_commitments: "8500",
 });
 const forecast: MonthBudget = {
-  month: "2027-01", timezone: "America/Mexico_City", saved: false, version: null, cards: [], items: [],
+  month: "2027-01", timezone: "America/Mexico_City", saved: false, version: null, cards: [], items: [], repeating_items: [],
   figures: [figures(1, "MXN", "21500.5"), figures(2, "USD", "-40")],
   accounts: [{ account_id: 1, name: "Wallet", role: "available", balances: [] }],
 };
