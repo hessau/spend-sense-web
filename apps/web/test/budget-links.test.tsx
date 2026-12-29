@@ -153,6 +153,14 @@ it("unlinks a transaction and keeps the focus on the page", async () => {
   items = [partly];
   show();
   await press("Unlink Landlord from Rent");
+  const question = () => within(screen.getByRole("dialog", { name: "Unlink “Landlord” from “Rent”?" }));
+  expect(question().getByText(/MXN.5,000\.00 will no longer count/)).toBeInTheDocument();
+  await press("Keep it");
+  await closed();
+  expect(unlink).not.toHaveBeenCalled();
+  await press("Unlink Landlord from Rent");
+  await userEvent.click(question().getByRole("button", { name: "Unlink" }));
+  await closed();
   expect(await screen.findByText("Unpaid")).toBeInTheDocument();
   expect(unlink.mock.calls).toEqual([["budget-links/5"]]);
   expect(screen.queryByRole("list", { name: "Transactions for Rent" })).not.toBeInTheDocument();
