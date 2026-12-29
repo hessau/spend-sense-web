@@ -99,6 +99,38 @@ it("shows the current values when one changed in another tab", async () => {
   expect(await screen.findByText(/MXN.7,000\.00/)).toBeInTheDocument();
 });
 
+it("offers to load again when the list after a change could not be read", async () => {
+  show();
+  await screen.findByRole("heading", { name: "Rent" });
+  mocks.request.mockImplementationOnce(async () => {
+    saved = saved.slice(0, 2);
+    mocks.data.mockImplementationOnce(async () => { throw new ApiError(503, { code: "unavailable" }); });
+  });
+  await press("Stop Rent (Every month: 5)");
+  await press("Stop");
+  await press("Try again");
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Rent" })).not.toBeInTheDocument());
+});
+
+it("shows an income again as it was sent when its answer was lost", async () => {
+  add.mockRejectedValueOnce(new ApiError(503, { code: "unavailable" }));
+  const first = show();
+  await press("Add repeating item");
+  await userEvent.selectOptions(field(/^Type/), "Income");
+  await type(/^Name/, "Rent received");
+  await userEvent.selectOptions(field(/^Category/), "Salary");
+  await userEvent.selectOptions(field(/^Currency/), "MXN");
+  await type(/^Amount/, "40");
+  await userEvent.selectOptions(field(/^Repeats/), "Every month");
+  await userEvent.selectOptions(field(/^Day/), "1");
+  await press("Save");
+  await screen.findByRole("button", { name: "Retry original request" });
+  first.unmount();
+  show();
+  expect(await screen.findByLabelText(/^Type/)).toHaveValue("income");
+  expect(field(/^Category/)).toHaveDisplayValue("Salary");
+});
+
 it("asks before it stops one", async () => {
   show();
   await press("Stop Rent (Every month: 5)");

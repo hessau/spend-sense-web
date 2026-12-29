@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SpendSenseProvider } from "@spendsense/financial-components";
 import type { PurchasePreview } from "../features/budgets/api/models";
@@ -153,6 +153,19 @@ it("warns when the card's limit is passed, and offers no form while card pages a
   await userEvent.selectOptions(pay(), "Visa");
   await check();
   expect(text(await screen.findByText(/pass its credit limit/))).toBe("With what you owe on Visa today, this would pass its credit limit by MXN 250.50.");
+  expect(screen.queryByRole("link", { name: "Record the purchase" })).not.toBeInTheDocument();
+});
+
+it("offers the card form only on the day of the purchase", async () => {
+  preview.mockResolvedValue({ ...answer, card: { account_id: 3, name: "Visa", over_limit_amount: null } });
+  await fill();
+  await userEvent.selectOptions(pay(), "Visa");
+  await userEvent.click(screen.getByRole("button", { name: "Choose purchase date" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Next month" }));
+  await userEvent.click(screen.getAllByRole("gridcell").find((cell) => cell.textContent === "15")!);
+  await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
+  await check();
+  expect(await screen.findByText(/record the purchase on the card when you buy it/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Record the purchase" })).not.toBeInTheDocument();
 });
 

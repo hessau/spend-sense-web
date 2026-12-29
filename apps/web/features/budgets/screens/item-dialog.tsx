@@ -64,7 +64,11 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
 
   function submit() {
     const invalid = !validAmount(amount.trim(), decimals) ? `Enter an amount above zero with at most ${decimals} decimal places.`
-      : !schedule && !date ? "Choose the expected date." : undefined;
+      : !schedule && !date ? "Choose the expected date."
+      // Only what is changed here goes on to later months.
+      : fromNowOn && values && values.type === type && values.name === name.trim() && values.category_id === category && values.currency_id === currency
+        && values.amount === amount.trim() && values.expected_date === date ? "Nothing changed here, so later months would stay as they are. To change only those, use Repeating items."
+      : undefined;
     setProblem(invalid && new Error(invalid));
     if (invalid) return;
     onSubmit({ type, name: name.trim(), category_id: Number(category), currency_id: Number(currency), amount: amount.trim() },

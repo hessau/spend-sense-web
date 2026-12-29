@@ -132,6 +132,7 @@ it("opens filled in for a purchase the person decided on, and only once", async 
   expect(field(/^Currency/)).toHaveDisplayValue("MXN");
   await press("Cancel");
   await closed();
+  expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
   expect(window.location.search).toBe("");
   await press("Add expense");
   expect(field(/^Amount/)).toHaveValue("");
@@ -167,6 +168,18 @@ it("says when something yearly comes, when it is not this month", async () => {
   expect(screen.getByText("“Food” was saved. It comes every year in diciembre.")).toBeInTheDocument();
 });
 
+it("asks again for the second day when the first one takes it", async () => {
+  show();
+  await fillRepeating();
+  await userEvent.selectOptions(field(/^Repeats/), "Twice a month");
+  await userEvent.selectOptions(field(/^Second day/), "15");
+  await userEvent.selectOptions(field(/^First day/), "15");
+  expect(field(/^Second day/)).toHaveValue("");
+  await press("Save");
+  expect(field(/^Second day/)).toBeInvalid();
+  expect(repeat).not.toHaveBeenCalled();
+});
+
 it("retries something that repeats as it was", async () => {
   repeat.mockRejectedValueOnce(lost());
   const first = show();
@@ -197,8 +210,13 @@ it("changes an item that repeats for its month only, unless the person chooses o
   await press("Edit Rent");
   await userEvent.click(screen.getByRole("radio", { name: "From now on" }));
   await press("Save");
+  // The API copies only what changes now, so saving this would do nothing to later months.
+  expect(await screen.findByText(/Nothing changed here/)).toBeInTheDocument();
+  expect(change).toHaveBeenCalledTimes(1);
+  await type(/^Amount/, "9500");
+  await press("Save");
   await closed();
-  expect(change.mock.calls[1]![0]).toMatchObject({ amount: "9000", expected_version: 3, from_now_on: true });
+  expect(change.mock.calls[1]![0]).toMatchObject({ amount: "9500", expected_version: 3, from_now_on: true });
 });
 
 it.each([["Only this month", ""], ["From now on", "&from_now_on=true"]])("removes an item that repeats: %s", async (choice, query) => {
