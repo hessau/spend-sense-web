@@ -1,11 +1,11 @@
 # Purchase planning
 
-**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
+**Status:** Done; changed on December 29, 2026 after the owner's audit; merged on December 29, 2026
 **Updated:** December 29, 2026
 
 ## Purpose
 
-Before buying something large, a person sees what it would do to each month. This is slice 6, the last of the budget. The rules are in the API project's `docs/exec-plans/active/budget-purchase.md`. The API calculates everything; this page only asks and shows.
+Before buying something large, a person sees what it would do to each month. This is slice 6, the last of the budget. The rules are in the API project's `docs/exec-plans/completed/budget-purchase.md`. The API calculates everything; this page only asks and shows.
 
 ## Scope
 
