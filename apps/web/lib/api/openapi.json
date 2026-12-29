@@ -6653,6 +6653,11 @@
             "description": "Above zero, and at most what the transaction's other links leave free.",
             "example": "123.45"
           },
+          "final_payment": {
+            "type": "boolean",
+            "description": "Nothing more will be paid or received for the item: it becomes paid, also when this is less\nthan was left.",
+            "default": false
+          },
           "transaction_id": {
             "type": "integer",
             "format": "int64",
@@ -6891,7 +6896,8 @@
           "description",
           "transaction_date",
           "amount",
-          "on_card"
+          "on_card",
+          "final_payment"
         ],
         "properties": {
           "amount": {
@@ -6900,6 +6906,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "final_payment": {
+            "type": "boolean",
+            "description": "The user said that nothing more will be paid or received for the item."
           },
           "id": {
             "type": "integer",
@@ -7548,6 +7558,11 @@
           },
           "description": {
             "type": "string"
+          },
+          "final_payment": {
+            "type": "boolean",
+            "description": "Only with budget_item_id: nothing more will be paid or received for that item. It becomes paid,\nalso when this is less than was left.",
+            "default": false
           },
           "installment_plan": {
             "oneOf": [

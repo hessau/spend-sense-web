@@ -79,3 +79,12 @@ export function safeReturn(value: string | null) {
     ? value
     : "/transactions";
 }
+/** Compares two amounts as they are written. An amount that is not finished is not lower. */
+export function isLower(amount: string, than: string) {
+  const units = (value: string) => {
+    const [, whole, decimals = ""] = /^(\d+)(?:\.(\d*))?$/.exec(value.trim()) ?? [];
+    return whole === undefined ? undefined : BigInt(whole + decimals.padEnd(8, "0"));
+  };
+  const [a, b] = [units(amount), units(than)];
+  return a !== undefined && b !== undefined && a > 0 && a < b;
+}

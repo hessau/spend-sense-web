@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { Button, Stack, Typography } from "@mui/material";
 import { ErrorNotice, Field, Panel, ResourceState, useResource, Validation } from "../../../components/finance/shared";
+import { FinalPayment } from "../../../components/finance/final-payment";
 import { useFinance } from "../../../components/finance/workspace";
 import { validAmount } from "../../../lib/finance";
 import { budgetApi } from "../api/budget-api";
@@ -18,18 +19,20 @@ import { Question, type Asked } from "./question";
 type Linking = { item_id: number; item_name: string; link: NewLink };
 
 /** The planned items a transaction pays for. The API calculates what is not linked yet, and which items fit. */
-export function TransactionLinks({ transaction: { id, currency_id } }: { transaction: { id: number; currency_id: number } }) {
+export function TransactionLinks({ transaction: { id, type, currency_id } }: { transaction: { id: number; type: string; currency_id: number } }) {
   const { currencies } = useFinance();
   const format = useBudgetFormat();
   const view = useResource(() => budgetApi.transactionLinks(id), [id], ["transactions"], true);
   const [chosen, setChosen] = useState<number | "">("");
   const [typed, setTyped] = useState<string>();
+  const [final, setFinal] = useState(false);
   const [notice, setNotice] = useState<unknown>();
   const [question, setQuestion] = useState<Asked>();
   const heading = useRef<HTMLHeadingElement>(null);
   function finish(error?: unknown) {
     setChosen("");
     setTyped(undefined);
+    setFinal(false);
     setNotice(error ? explain(error) : undefined);
     heading.current?.focus();
     view.reload();
@@ -53,7 +56,7 @@ export function TransactionLinks({ transaction: { id, currency_id } }: { transac
     if (linking.original) return void linking.submit(linking.original);
     const invalid = !validAmount(amount.trim(), decimals);
     setNotice(invalid ? new Error(`Enter an amount above zero with at most ${decimals} decimal places.`) : undefined);
-    if (!invalid) void linking.submit({ item_id: Number(chosen), item_name: names.get(Number(chosen))!, link: { transaction_id: id, amount: amount.trim() } });
+    if (!invalid) void linking.submit({ item_id: Number(chosen), item_name: names.get(Number(chosen))!, link: { transaction_id: id, amount: amount.trim(), ...(final ? { final_payment: true } : {}) } });
   }
   const askUnlink = (link: (typeof links)[number]) => setQuestion({
     title: `Unlink “${link.item_name}”?`, action: "Unlink",
@@ -90,6 +93,7 @@ export function TransactionLinks({ transaction: { id, currency_id } }: { transac
                     : items.map((item) => <option key={item.id} value={item.id}>{names.get(item.id)}</option>)}
                 </Field>
                 <Field label="Amount to link" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setTyped(event.target.value)} />
+                <FinalPayment income={type === "income"} checked={linking.original?.link.final_payment ?? final} onChange={setFinal} />
               </Stack>
               <Button type="submit" variant="outlined" disabled={busy} sx={{ alignSelf: "flex-start" }}>
                 {linking.busy ? "Saving…" : linking.original ? "Retry original request" : "Link to budget"}

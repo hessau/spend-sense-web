@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dateQuery,
+  isLower,
   LogicalSubmission,
   money,
   transferPath,
@@ -13,6 +14,12 @@ describe("financial correctness", () => {
       "9,007,199,254,740,993.25",
     );
     expect(money("-24.30", "USD")).toContain("-");
+  });
+  it("compares amounts as they are written", () => {
+    for (const [amount, than] of [["9", "10"], ["9007199254740993.24", "9007199254740993.25"], ["0.1", "0.1000001"], ["5.", "6"]] as const)
+      expect(isLower(amount, than), amount).toBe(true);
+    for (const [amount, than] of [["10", "10.00"], ["10", "9"], ["0", "9"], ["", "9"], ["-1", "9"], ["1e1", "99"], ["5", ""]] as const)
+      expect(isLower(amount, than), amount).toBe(false);
   });
   it("validates precision, signs, and positive amounts", () => {
     for (const value of ["0.001", "-1", "0.00", "1e2", "NaN"])

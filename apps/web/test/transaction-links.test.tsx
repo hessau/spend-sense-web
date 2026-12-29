@@ -88,6 +88,15 @@ it("saves one link when the answer is lost and the page is loaded again", async 
   expect(sessionStorage).toHaveLength(0);
 });
 
+it("can say that a payment is the final one", async () => {
+  show();
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · enero de 2027");
+  await userEvent.click(screen.getByRole("checkbox", { name: "This is the final payment" }));
+  await press("Link to budget");
+  await waitFor(() => expect(link).toHaveBeenCalled());
+  expect(link.mock.calls[0]![1]).toEqual({ transaction_id: 9, amount: "400", final_payment: true });
+});
+
 it("explains a refusal", async () => {
   link.mockRejectedValueOnce(new ApiError(409, { code: "budget_link_too_large" }));
   show();

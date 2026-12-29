@@ -4,7 +4,8 @@ import {
 } from "@mui/material";
 import { ErrorNotice, Field, Loading, Validation } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
-import { validAmount } from "../../../lib/finance";
+import { FinalPayment } from "../../../components/finance/final-payment";
+import { isLower, validAmount } from "../../../lib/finance";
 import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, LinkableTransaction, NewLink } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
@@ -57,6 +58,8 @@ export function LinkDialog({ item, busy, error, onSubmit, onClose }: {
   const list = useLinkable(item.id);
   const [chosen, setChosen] = useState<number>();
   const [amount, setAmount] = useState("");
+  const [final, setFinal] = useState(false);
+  const lower = isLower(amount, item.unpaid_amount);
   const [problem, setProblem] = useState<unknown>();
   const decimals = currencies.find(({ id }) => id === item.currency_id)?.decimal_places ?? 2;
 
@@ -64,7 +67,7 @@ export function LinkDialog({ item, busy, error, onSubmit, onClose }: {
     const invalid = !chosen ? "Choose a transaction."
       : !validAmount(amount.trim(), decimals) ? `Enter an amount above zero with at most ${decimals} decimal places.` : undefined;
     setProblem(invalid && new Error(invalid));
-    if (!invalid && chosen) onSubmit({ transaction_id: chosen, amount: amount.trim() });
+    if (!invalid && chosen) onSubmit({ transaction_id: chosen, amount: amount.trim(), ...(lower && final ? { final_payment: true } : {}) });
   }
   return (
     <Dialog open fullWidth fullScreen={phone} aria-labelledby="link-title" onClose={() => { if (!busy) onClose(); }}>
@@ -99,6 +102,7 @@ export function LinkDialog({ item, busy, error, onSubmit, onClose }: {
               {!list.busy && (list.more || list.error) ? <Button onClick={() => void list.load()}>{list.error ? "Try again" : "Show older transactions"}</Button> : null}
               {chosen ? <Field label="Amount to link" name="amount" required inputMode="decimal" value={amount}
                 onChange={(event) => setAmount(event.target.value)} helperText="Use less if only part of it was for this" /> : null}
+              {chosen && lower ? <FinalPayment income={item.type === "income"} checked={final} onChange={setFinal} /> : null}
             </Stack>
           </Validation>
         </DialogContent>
