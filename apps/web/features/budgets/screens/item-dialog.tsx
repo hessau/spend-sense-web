@@ -20,9 +20,13 @@ type Values = Fields & { currency_code?: string; expected_date?: string; schedul
  * One form for planning something once and for what repeats. Mount it when it opens, so that it starts
  * from the given values.
  */
-export function ItemDialog({ month, kind, title, type: firstType, values, currency: usual, busy, locked = false, error, onSubmit, onClose }: {
+export function ItemDialog({ month, addTo, wasAddedTo, kind, title, type: firstType, values, currency: usual, busy, locked = false, error, onSubmit, onClose }: {
   /** Of the date. The original request can belong to a month that has ended. */
   month?: string;
+  /** The current month, when what repeats can start in it: then the person must choose. */
+  addTo?: string;
+  /** The choice of the original request. */
+  wasAddedTo?: boolean;
   /** A new item can repeat. One that repeats already changes for its month or for good. What repeats has no date. */
   kind: "new" | "once" | "repeating" | "template";
   title: string;
@@ -34,7 +38,7 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
   /** The outcome of the original request is unknown, so only that one can be sent. */
   locked?: boolean;
   error: unknown;
-  onSubmit: (fields: Fields, when: When, fromNowOn: boolean) => void;
+  onSubmit: (fields: Fields, when: When, fromNowOn: boolean, thisMonth: boolean) => void;
   onClose: () => void;
 }) {
   const { categories, currencies, userId } = useFinance();
@@ -51,6 +55,7 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
   const [date, setDate] = useState(values?.expected_date ?? "");
   const [draft, setDraft] = useState(() => draftOf(values?.schedule));
   const [fromNowOn, setFromNowOn] = useState(false);
+  const [thisMonth, setThisMonth] = useState(wasAddedTo);
   const format = useBudgetFormat();
   const [problem, setProblem] = useState<unknown>();
   const decimals = currencies.find(({ id }) => id === currency)?.decimal_places ?? 2;
@@ -61,10 +66,13 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
     codes.push({ id: values.currency_id, code: values.currency_code });
 
   const schedule = kind === "new" || kind === "template" ? scheduleOf(draft) : undefined;
+  // Something of another month of the year cannot start in this one.
+  const asksStart = !!addTo && !(draft.every === "year" && draft.month !== Number(addTo.slice(5)));
 
   function submit() {
     const invalid = !validAmount(amount.trim(), decimals) ? `Enter an amount above zero with at most ${decimals} decimal places.`
       : !schedule && !date ? "Choose the expected date."
+      : asksStart && thisMonth === undefined ? "Choose when it starts."
       // Only what is changed here goes on to later months.
       : fromNowOn && values && values.type === type && values.name === name.trim() && values.category_id === category && values.currency_id === currency
         && values.amount === amount.trim() && values.expected_date === date ? "Nothing changed here, so later months would stay as they are. To change only those, use Repeating items."
@@ -72,7 +80,7 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
     setProblem(invalid && new Error(invalid));
     if (invalid) return;
     onSubmit({ type, name: name.trim(), category_id: Number(category), currency_id: Number(currency), amount: amount.trim() },
-      schedule ? { schedule } : { date }, fromNowOn);
+      schedule ? { schedule } : { date }, fromNowOn, asksStart && !!thisMonth);
   }
   return (
     <Dialog open fullWidth fullScreen={phone} aria-labelledby="item-title" onClose={() => { if (!busy && !locked) onClose(); }}>
@@ -113,7 +121,15 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
                   </RadioGroup>
                 </FormControl>
               ) : null}
-              {kind === "template" ? <Typography color="text.secondary">It counts from the next month you start. What is already planned stays as it is.</Typography> : null}
+              {asksStart ? (
+                <FormControl component="fieldset" sx={{ minWidth: 0 }}>
+                  <FormLabel component="legend">When does it start?</FormLabel>
+                  <RadioGroup value={thisMonth ?? null} onChange={(event) => setThisMonth(event.target.value === "true")}>
+                    <FormControlLabel value control={<Radio />} label={`This month too, ${format.month(addTo)}`} />
+                    <FormControlLabel value={false} control={<Radio />} label="With the next month you start" />
+                  </RadioGroup>
+                </FormControl>
+              ) : kind === "template" ? <Typography color="text.secondary">It counts from the next month you start. What is already planned stays as it is.</Typography> : null}
             </Stack>
           </Validation>
         </DialogContent>
