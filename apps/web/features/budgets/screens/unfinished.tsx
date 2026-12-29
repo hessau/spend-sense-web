@@ -5,6 +5,7 @@ import { Panel } from "../../../components/finance/shared";
 import { recordHref } from "../../../lib/planned-item";
 import type { BudgetAccount, BudgetItem, ItemLink } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
+import { itemNames } from "../logic/item-names";
 import { amountStyle } from "./figures";
 import { ItemPayments, ItemStatusChip } from "./item-payments";
 
@@ -26,6 +27,8 @@ export function Unfinished({ items, accounts, action, onCarry, onLink, onUnlink 
   if (!items.length) return null;
   // They all come from the same month.
   const month = format.month(items[0]!.expected_date.slice(0, 7));
+  // Something planned twice a month is there twice.
+  const names = itemNames(items, format.day);
   return (
     <Panel>
       <Stack component="section" spacing={3} aria-labelledby="budget-unfinished">
@@ -39,7 +42,7 @@ export function Unfinished({ items, accounts, action, onCarry, onLink, onUnlink 
           <Checkbox checked={all} indeterminate={!!chosen.length && !all} onChange={() => setTicked(all ? [] : items.map(({ id }) => id))} />} /> : null}
         {items.map((item) => {
           // This month can have its own copy, with the same name.
-          const label = `${item.name} (${month})`;
+          const label = `${names.get(item.id)} (${month})`;
           return (
             <Box key={item.id}>
               <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between" }}>
