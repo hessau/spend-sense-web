@@ -5,6 +5,7 @@ import {
   money,
   transferPath,
   validAmount,
+  safeReturn,
 } from "../lib/finance";
 describe("financial correctness", () => {
   it("formats large decimals without rounding through a JavaScript number", () => {
@@ -39,4 +40,10 @@ describe("financial correctness", () => {
     operation.resolved();
     expect(operation.begin(payload)).not.toBe(key);
   });
+});
+
+it("returns only to this app's own pages", () => {
+  for (const path of ["/budgets", "/budgets?x=1", "/transactions/7", "/dashboard"]) expect(safeReturn(path)).toBe(path);
+  for (const path of [null, "", "//evil.test", "https://evil.test/budgets", "/budgets.evil.test", "/auth/logout"])
+    expect(safeReturn(path)).toBe("/transactions");
 });

@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SpendSenseProvider } from "@spendsense/financial-components";
+import { BudgetScreen } from "../features/budgets/screens/budget-screen";
+import type { BudgetItem, LinkableTransaction, MonthBudget } from "../features/budgets/api/models";
+import { ApiError } from "../lib/api/client";
+
+const mocks = vi.hoisted(() => ({ data: vi.fn(), request: vi.fn() }));
+vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: mocks.request }));
+vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
+  userId: 1, accounts: [], cardsEnabled: false,
+  currencies: [{ id: 1, code: "MXN", decimal_places: 2 }],
+  categories: [{ id: 2, name: "Housing", type: "expense", status: "active" }],
+}) }));
+
+const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", category_id: 2, currency_id: 1, currency_code: "MXN",
+  amount: "8000", expected_date: "2027-01-15", included: true, status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000", links: [] };
+// The API's answers, which the page must show as they are.
+const partly: BudgetItem = { ...rent, status: "partially_paid", linked_amount: "5000", on_card_amount: "700", unpaid_amount: "3111",
+  links: [{ id: 5, transaction_id: 9, description: "Landlord", transaction_date: "2027-01-10T18:00:00Z", amount: "5000", on_card: true }] };
+const row = (id: number, description: string): LinkableTransaction =>
+  ({ id, description, account_name: "Wallet", transaction_date: "2027-01-10T18:00:00Z", amount: "6000", unlinked_amount: "5000.5" });
+const lost = () => new ApiError(0, { code: "network_error" });
+let items: BudgetItem[];
+const link = vi.fn();
+const linkable = vi.fn();
+const unlink = vi.fn();
+
+beforeEach(() => {
+  sessionStorage.clear();
+  items = [rent];
+  link.mockReset().mockImplementation(async () => { items = [partly]; return { id: 5 }; });
+  linkable.mockReset().mockResolvedValue({ data: [row(9, "Landlord"), row(10, "Groceries")], pagination: { has_more: false } });
+  unlink.mockReset().mockImplementation(async () => { items = [rent]; });
+  mocks.request.mockReset().mockImplementation(async (path: string) => path.startsWith("budget-links/") ? unlink(path) : linkable(path));
+  mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown; headers: Record<string, string> }) => {
+    if (path === "budget-items/7/links") return link(options!.json, options!.headers["Idempotency-Key"]);
+    if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: "2027-01" };
+    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures: [], items } satisfies MonthBudget;
+  });
+});
+afterEach(cleanup);
+
+const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><BudgetScreen /></SpendSenseProvider>);
+const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+const amount = () => screen.getByLabelText(/^Amount to link/);
+async function choose(name: RegExp) {
+  await press("Link a transaction to Rent");
+  await userEvent.click(await screen.findByRole("radio", { name }));
+}
+
+it("shows the API's status and amounts, and the transactions behind them", async () => {
+  items = [partly];
+  show();
+  expect(await screen.findByText("Partly paid")).toBeInTheDocument();
+  expect(screen.getByText(/MXN.5,000\.00 linked · MXN.3,111\.00 left/)).toBeInTheDocument();
+  expect(screen.getByText(/MXN.700\.00 of it was bought with a card/)).toBeInTheDocument();
+  const list = within(screen.getByRole("list", { name: "Transactions for Rent" }));
+  expect(list.getByRole("link", { name: "Landlord" })).toHaveAttribute("href", "/transactions/9?returnTo=/budgets");
+});
+
+it("says paid when no card is involved", async () => {
+  items = [{ ...partly, on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false }] }];
+  show();
+  expect(await screen.findByText(/MXN.5,000\.00 paid · MXN.3,111\.00 left/)).toBeInTheDocument();
+  expect(screen.queryByText(/bought with a card/)).not.toBeInTheDocument();
+});
+
+it("speaks of received money for income", async () => {
+  items = [{ ...partly, type: "income", status: "paid", unpaid_amount: "0", on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false }] }];
+  show();
+  expect(await screen.findByText("Received")).toBeInTheDocument();
+  expect(screen.getByText(/received · MXN.0\.00 left/)).toBeInTheDocument();
+});
+
+it("links part of a transaction, starting from all that is left of it", async () => {
+  show();
+  expect(await screen.findByText("Unpaid")).toBeInTheDocument();
+  await choose(/Landlord/);
+  expect(amount()).toHaveValue("5000.5");
+  await userEvent.clear(amount());
+  await userEvent.type(amount(), "10.005");
+  await press("Link");
+  expect(await screen.findByText(/at most 2 decimal places/)).toBeInTheDocument();
+  expect(link).not.toHaveBeenCalled();
+  await userEvent.clear(amount());
+  await userEvent.type(amount(), "5000");
+  await press("Link");
+  await closed();
+  expect(link.mock.calls).toEqual([[{ transaction_id: 9, amount: "5000" }, expect.any(String)]]);
+  expect(await screen.findByText("Partly paid")).toBeInTheDocument();
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("loads older transactions, and a failed page can be tried again", async () => {
+  linkable.mockReset()
+    .mockResolvedValueOnce({ data: [row(9, "Landlord")], pagination: { has_more: true } })
+    .mockRejectedValueOnce(lost())
+    .mockResolvedValueOnce({ data: [row(9, "Landlord"), row(3, "Deposit")], pagination: { has_more: false } });
+  show();
+  await press("Link a transaction to Rent");
+  await press("Show older transactions");
+  await press("Try again");
+  expect(await screen.findByRole("radio", { name: /Deposit/ })).toBeInTheDocument();
+  expect(screen.getAllByRole("radio")).toHaveLength(2);
+  expect(linkable.mock.calls.map(([path]) => path.split("offset=")[1])).toEqual(["0", "1", "1"]);
+});
+
+it("says when no transaction fits", async () => {
+  linkable.mockResolvedValue({ data: [], pagination: { has_more: false } });
+  show();
+  await press("Link a transaction to Rent");
+  expect(await screen.findByText("No expense in MXN has an amount left to link.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Link" })).toBeDisabled();
+});
+
+it("saves one link when the answer is lost and the page is loaded again", async () => {
+  link.mockRejectedValueOnce(lost());
+  const first = show();
+  await choose(/Landlord/);
+  await press("Link");
+  expect(await screen.findByText(/may already be saved/)).toBeInTheDocument();
+  first.unmount();
+  show();
+  expect(await screen.findByRole("dialog", { name: /Link MXN.5,000\.50 to Rent/ })).toBeInTheDocument();
+  await press("Retry original request");
+  await closed();
+  expect(link.mock.calls[1]).toEqual(link.mock.calls[0]);
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("explains a refusal and shows the current values", async () => {
+  link.mockImplementationOnce(async () => { items = [partly]; throw new ApiError(409, { code: "budget_link_too_large" }); });
+  show();
+  await choose(/Landlord/);
+  await press("Link");
+  await closed();
+  expect(screen.getByText(/does not have that much left to link/)).toBeInTheDocument();
+  expect(await screen.findByText("Partly paid")).toBeInTheDocument();
+});
+
+it("unlinks a transaction and keeps the focus on the page", async () => {
+  items = [partly];
+  show();
+  await press("Unlink Landlord from Rent");
+  const question = () => within(screen.getByRole("dialog", { name: "Unlink “Landlord” from “Rent”?" }));
+  expect(question().getByText(/MXN.5,000\.00 will no longer count/)).toBeInTheDocument();
+  await press("Keep it");
+  await closed();
+  expect(unlink).not.toHaveBeenCalled();
+  await press("Unlink Landlord from Rent");
+  await userEvent.click(question().getByRole("button", { name: "Unlink" }));
+  await closed();
+  expect(await screen.findByText("Unpaid")).toBeInTheDocument();
+  expect(unlink.mock.calls).toEqual([["budget-links/5"]]);
+  expect(screen.queryByRole("list", { name: "Transactions for Rent" })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+});

@@ -7,6 +7,10 @@ const refusals: Record<string, string> = {
   budget_month_exists: "This month was already started in another tab or device.",
   budget_already_set_up: "Budgets were already set up in another tab or device.",
   budget_roles_required: "An account was added after this page loaded. Choose its role and try again.",
+  budget_already_linked: "This transaction is already linked to this item. The current values are shown.",
+  budget_link_mismatch: "The item or the transaction changed, and they no longer have the same type and currency. The current values are shown.",
+  budget_link_too_large: "The transaction does not have that much left to link. The current values are shown. Try again.",
+  budget_has_links: "Unlink this item’s transactions before changing its type or currency.",
   not_found: "Something you chose is no longer available, so your change was not saved. The current values are shown.",
 };
 

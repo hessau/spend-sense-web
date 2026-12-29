@@ -1,15 +1,18 @@
 import { useRef, useState } from "react";
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
+import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { Panel } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
 import { budgetApi } from "../api/budget-api";
-import type { BudgetItem, ItemFields, ItemType, MonthBudget } from "../api/models";
+import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
 import { keepCurrency } from "../logic/last-currency";
 import type { useChange } from "../logic/use-change";
 import { useCreate } from "../logic/use-create";
 import { amountStyle } from "./figures";
 import { ItemDialog } from "./item-dialog";
+import { ItemPayments, ItemStatusChip } from "./item-payments";
+import { LinkDialog, RetryLink } from "./link-dialog";
+import { Question, type Asked } from "./question";
 
 const lists = [
   { type: "income", title: "Income", add: "Add income", empty: "No income planned yet." },
@@ -39,11 +42,17 @@ export function Items({ budget, stale, change, finish }: {
   });
   // An addition whose outcome is still unknown opens by itself, so that it can be retried.
   const add = asked ?? adding.original?.item.type;
+  // The item goes with the link, so that a lost answer can be named when the page is loaded again.
+  type Linking = { item: Pick<BudgetItem, "id" | "name" | "currency_id" | "currency_code">; link: NewLink };
+  const [linked, setLinked] = useState<BudgetItem>();
+  const linking = useCreate<Linking>("budget:link", ({ item, link }, key) => budgetApi.addLink(item.id, link, key), (error) => {
+    setLinked(undefined);
+    finish(error);
+  });
+  const unsure = linking.original;
   const [edit, setEdit] = useState<BudgetItem>();
   const [problem, setProblem] = useState<unknown>();
-  const [remove, setRemove] = useState<BudgetItem>();
-  const [confirming, setConfirming] = useState(false);
-  const removedFrom = useRef<HTMLElement | null>(null);
+  const [question, setQuestion] = useState<Asked>();
   const headings = useRef<Partial<Record<ItemType, HTMLElement | null>>>({});
   const disabled = stale || change.busy;
   // Unlike `disabled`, this keeps the focus on the button while the current values load.
@@ -57,12 +66,21 @@ export function Items({ budget, stale, change, finish }: {
     const result = await change.run(() => budgetApi.changeItem(item, fields), setProblem);
     if (result !== "invalid") setEdit(undefined);
   }
-  async function confirmRemoval(item: BudgetItem) {
-    const result = await change.run(() => budgetApi.removeItem(item));
-    // The button that opened the question goes away with the item.
-    if (result === "saved") removedFrom.current = headings.current[item.type] ?? null;
-    setConfirming(false);
-  }
+  const askUnlink = (item: BudgetItem, link: ItemLink) => setQuestion({
+    title: `Unlink “${link.description}” from “${item.name}”?`, action: "Unlink",
+    text: <Typography>{format.amount(link.amount, item)} will no longer count for this item. The transaction stays.</Typography>,
+    run: async () => await change.run(() => budgetApi.removeLink(link.id)) === "saved" ? headings.current[item.type] : null,
+  });
+  const askRemove = (item: BudgetItem) => setQuestion({
+    title: `Remove “${item.name}”?`, action: "Remove",
+    text: (
+      <>
+        <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
+        {item.links.length ? <Typography sx={{ mt: 2 }}>Its transactions stay linked to it. To use them for another item, unlink them first.</Typography> : null}
+      </>
+    ),
+    run: async () => await change.run(() => budgetApi.removeItem(item)) === "saved" ? headings.current[item.type] : null,
+  });
 
   return (
     <>
@@ -87,16 +105,19 @@ export function Items({ budget, stale, change, finish }: {
                     <Typography variant="body2" color="text.secondary">
                       {categories.find(({ id }) => id === item.category_id)?.name ?? `Category ${item.category_id}`} · {format.day(item.expected_date)}
                     </Typography>
+                    <ItemStatusChip item={item} />
                     {item.included ? null : <Chip size="small" label="Excluded" />}
                   </Stack>
-                  <Stack direction="row" spacing={2} sx={{ ml: -2 }}>
+                  <ItemPayments item={item} action={action} onRemove={(link) => askUnlink(item, link)} />
+                  <Stack direction="row" sx={{ ml: -2, flexWrap: "wrap", columnGap: 2 }}>
+                    <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => { linking.clear(); setLinked(item); })}>Link transaction</Button>
                     <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
                     <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
                       {...action(() => void change.run(() => budgetApi.changeItem(item, { included: !item.included })))}>
                       {item.included ? "Exclude" : "Include"}
                     </Button>
                     <Button color="error" aria-label={`Remove ${item.name}`}
-                      {...action(() => { setRemove(item); setConfirming(true); })}>Remove</Button>
+                      {...action(() => askRemove(item))}>Remove</Button>
                   </Stack>
                 </Box>
               ))}
@@ -107,20 +128,15 @@ export function Items({ budget, stale, change, finish }: {
       {add ? <ItemDialog budget={budget} month={adding.original?.month} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original?.item}
         busy={adding.busy} locked={!!adding.original} error={adding.error}
         onSubmit={(item) => { setAsked(add); keepCurrency(userId, item.currency_id); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
+      {unsure ? <RetryLink name={unsure.item.name} amount={format.amount(unsure.link.amount, unsure.item)} busy={linking.busy} error={linking.error}
+        onRetry={() => { setLinked(budget.items.find(({ id }) => id === unsure.item.id)); void linking.submit(unsure); }} />
+        : linked ? <LinkDialog key={linked.id} item={linked} busy={linking.busy} error={linking.error} onClose={() => setLinked(undefined)}
+          onSubmit={(link) => void linking.submit({ link,
+            item: { id: linked.id, name: linked.name, currency_id: linked.currency_id, currency_code: linked.currency_code } })} /> : null}
       {edit ? <ItemDialog budget={budget} title={`Edit ${edit.name}`} type={edit.type} values={edit}
         busy={change.busy} error={problem}
         onSubmit={(fields) => void saveEdit(edit, fields)} onClose={() => setEdit(undefined)} /> : null}
-      <Dialog open={confirming} onClose={() => { if (!change.busy) setConfirming(false); }} aria-labelledby="remove-item"
-        slotProps={{ transition: { onExited: () => { removedFrom.current?.focus(); removedFrom.current = null; } } }}>
-        <DialogTitle id="remove-item">Remove “{remove?.name}”?</DialogTitle>
-        <DialogContent>
-          <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={change.busy} onClick={() => setConfirming(false)}>Keep it</Button>
-          <Button color="error" disabled={disabled} onClick={() => remove && void confirmRemoval(remove)}>Remove</Button>
-        </DialogActions>
-      </Dialog>
+      <Question asked={question} busy={change.busy} disabled={disabled} onClose={() => setQuestion(undefined)} />
     </>
   );
 }
