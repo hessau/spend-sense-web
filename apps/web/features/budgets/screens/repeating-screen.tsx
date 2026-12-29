@@ -19,7 +19,7 @@ import { Question, type Asked } from "./question";
 export function RepeatingScreen() {
   const templates = useResource(budgetApi.templates, [], [], true);
   return (
-    <OtherPage title="Repeating items" error={templates.value ? undefined : templates.error} reload={templates.reload}
+    <OtherPage title="Repeating items" error={templates.error} reload={templates.reload}
       description="What each new month starts with. Changes here count from the next month you start: what is already planned stays as it is.">
       {templates.value ? <Templates templates={templates.value} stale={templates.stale} reload={templates.reload} /> : null}
     </OtherPage>
@@ -94,7 +94,7 @@ function Templates({ templates, stale, reload }: { templates: Template[]; stale:
           );
         })}
       </Stack>
-      {asked || adding.original ? <ItemDialog kind="template" title="Add repeating item" type="expense"
+      {asked || adding.original ? <ItemDialog kind="template" title="Add repeating item" type={adding.original?.type ?? "expense"}
         values={adding.original && { ...adding.original, schedule: adding.original }}
         busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={() => setAsked(false)}
         onSubmit={(fields, { schedule }) => { setAsked(true); keepCurrency(userId, fields.currency_id); void adding.submit({ ...fields, ...schedule! }); }} /> : null}

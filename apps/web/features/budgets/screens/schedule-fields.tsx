@@ -25,7 +25,11 @@ export function ScheduleFields({ value, onChange, required = false }: {
   const format = useBudgetFormat();
   const set = (changes: Partial<ScheduleDraft>) => onChange({ ...value, ...changes });
   const day = (label: string, key: "day" | "second_day", other?: number | "") => (
-    <Field select label={label} name={key} required value={value[key]} slotProps={native} onChange={(event) => set({ [key]: Number(event.target.value) })}>
+    <Field select label={label} name={key} required value={value[key]} slotProps={native} onChange={(event) => {
+        const chosen = Number(event.target.value);
+        // The second list leaves out the first day, so a second day that is now the same has to be chosen again.
+        set({ [key]: chosen, ...(key === "day" && chosen === value.second_day ? { second_day: "" } : {}) });
+      }}>
       <option value="" disabled>Choose a day</option>
       {Array.from({ length: 31 }, (_, i) => i + 1).filter((n) => n !== other).map((n) => <option key={n} value={n}>{format.monthDay(n)}</option>)}
     </Field>
