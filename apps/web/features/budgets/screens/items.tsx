@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import NextLink from "next/link";
 import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { Panel } from "../../../components/finance/shared";
@@ -36,8 +37,13 @@ export function Items({ budget, stale, change, finish }: {
   const [wanted, setWanted] = useState(askedExpense);
   const [asked, setAsked] = useState<ItemType | undefined>(wanted && "expense");
   function closeAdd() {
-    setAsked(undefined);
-    setWanted(undefined);
+    // No button opened it, so there is none to go back to.
+    const byItself = !!wanted;
+    flushSync(() => {
+      setAsked(undefined);
+      setWanted(undefined);
+    });
+    if (byItself) headings.current.expense?.focus();
     forgetAskedExpense();
   }
   // The month goes with the item, so that a lost answer can still be found out after the month ends.
@@ -61,7 +67,7 @@ export function Items({ budget, stale, change, finish }: {
   // A currency is not a guess when there is only one.
   const currency = budget.figures.length === 1 ? budget.figures[0]!.currency_id : undefined;
   // An addition whose outcome is still unknown opens by itself, so that it can be retried.
-  const add = asked ?? added?.type;
+  const add = added?.type ?? asked;
   // The item goes with the link, so that a lost answer can be named when the page is loaded again.
   type Linking = { item: Pick<BudgetItem, "id" | "name" | "currency_id" | "currency_code">; link: NewLink };
   const [linked, setLinked] = useState<BudgetItem>();

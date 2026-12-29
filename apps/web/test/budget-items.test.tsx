@@ -132,6 +132,7 @@ it("opens filled in for a purchase the person decided on, and only once", async 
   expect(field(/^Currency/)).toHaveDisplayValue("MXN");
   await press("Cancel");
   await closed();
+  expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
   expect(window.location.search).toBe("");
   await press("Add expense");
   expect(field(/^Amount/)).toHaveValue("");

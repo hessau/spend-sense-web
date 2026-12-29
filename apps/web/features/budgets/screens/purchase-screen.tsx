@@ -133,6 +133,8 @@ function Answer({ purchase, preview, currentMonth }: { purchase: Purchase; previ
   const { cardsEnabled } = useFinance();
   const format = useBudgetFormat();
   const { health, health_without, card } = preview;
+  // The card form records what was bought, so it is offered on the day of the purchase only.
+  const buyNow = "card" in purchase && purchase.card.purchase_date === localDateTime().slice(0, 10);
   // Only this month's plan can change, so one form can take the whole purchase only when it is paid now.
   const now = "first_month" in purchase && purchase.payments === 1 && purchase.first_month === currentMonth;
   return (
@@ -151,7 +153,7 @@ function Answer({ purchase, preview, currentMonth }: { purchase: Purchase; previ
           If you decide to buy it, {"card" in purchase ? "record the purchase on the card when you buy it. Its payments then appear in your next months."
             : now ? "add it to your budget as an expense." : "add each payment to your budget as an expense once its month has started."}
         </Typography>
-        {"card" in purchase ? cardsEnabled ? (
+        {"card" in purchase ? cardsEnabled && buyNow ? (
           <div><Button variant="outlined" component={NextLink} href={cardPurchaseHref({ ...purchase.card, amount: purchase.amount, installments: purchase.payments })}>Record the purchase</Button></div>
         ) : null : now ? (
           <div><Button variant="outlined" component={NextLink} href={expenseHref(purchase)}>Add it to this month</Button></div>

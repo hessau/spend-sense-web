@@ -52,6 +52,7 @@ The owner asked for this plan to be written and built without waiting, so every 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-29 | "How will you pay?" offers cash or a debit card, and each credit card | The owner's choice in the audit: with a card it is clear where the debt is. Interest stays out | Only a first month and a number of payments |
+| 2026-12-29 | The card button is there only when the purchase date is today | The card form records what was bought. With a later date it would be refused, or lower the available credit now | A button for any date |
 | 2026-12-29 | A button opens the right form, filled in | The owner's choice in the audit. A card purchase must be recorded on the card, not as a planned expense, or it would count twice | A sentence that always said to add an expense |
 | 2026-12-28 | D6: nothing is saved | The page answers a question. The alternative was a saved list of wishes or goals | - |
 | 2026-12-28 | D17: a price, a first month and a number of payments | They describe any way of paying. The alternative was to choose a card | - |
