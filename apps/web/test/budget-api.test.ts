@@ -3,6 +3,8 @@ import { DELETE, GET, PATCH, POST } from "../app/api/backend/[...path]/route";
 import { budgetApi } from "../features/budgets/api/budget-api";
 
 // Each call goes through the real server boundary, so a route missing from its list fails here.
+import { purchaseLimits } from "../features/budgets/api/models";
+import contract from "../lib/api/openapi.json";
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("../lib/auth/server", () => ({ authConfigured: () => true, getAuth: () => auth }));
 vi.mock("../lib/env", () => ({ getApiBaseUrl: () => "http://backend.test" }));
@@ -67,6 +69,22 @@ it("reads the months ahead and the earlier ones", async () => {
     answer(value);
     expect(await run()).toEqual(expected);
     expect(sent().call).toBe(call);
+  }
+});
+
+it("offers the purchase limits of the contract", () => {
+  const { payments, first_month } = contract.components.schemas.PreviewPurchase.properties;
+  expect([payments.minimum, payments.maximum]).toEqual([1, purchaseLimits.payments]);
+  expect(first_month.description).toContain(`one of the next ${purchaseLimits.monthsAhead}.`);
+});
+
+it("previews a purchase without a key, because nothing is saved", async () => {
+  for (const way of [{ first_month: "2027-02" }, { card: { account_id: 4, purchase_date: "2027-02-10" } }]) {
+    const purchase = { currency_id: 1, amount: "100", payments: 3, ...way };
+    backend.mockReset();
+    answer({ health: "covered" });
+    expect(await budgetApi.previewPurchase(purchase)).toEqual({ health: "covered" });
+    expect(sent()).toEqual({ call: "POST budget-purchase-preview", key: null, body: purchase });
   }
 });
 
@@ -155,7 +173,7 @@ it("passes on the API's refusal", async () => {
 
 it.each([
   "budget-settings/1", "budgets/january", "budgets/2027-1", "budgets/2027-01/accounts", "budgets/2027-01/accounts/x",
-  "budgets/2027-01/items/7", "budgets/2027-01/other", "budgets/2027-01/results/1", "budgets/results", "budget-outlook/1", "budget-items", "budget-items/7/other",
+  "budgets/2027-01/items/7", "budgets/2027-01/other", "budgets/2027-01/results/1", "budgets/results", "budget-outlook/1", "budget-purchase-preview/1", "budget-purchase", "budget-items", "budget-items/7/other",
   "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-items/7/carry-over", "budgets/2027-01/carry-overs/7", "budget-links/x", "budget-links/5/other", "budget-templates/x", "budget-templates/3/other", "transactions/9/other", "transactions/9/budget-links/5",
 ])("does not let %s through", async (path) => {
   expect((await boundary(`/api/backend/${path}`)).status).toBe(404);

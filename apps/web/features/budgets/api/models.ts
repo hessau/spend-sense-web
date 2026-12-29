@@ -77,6 +77,27 @@ export type OutlookMonth = {
     health: Health;
   })[];
 };
+export type Purchase = { currency_id: number; amount: string; payments: number } & (
+  /** Cash or a debit card. */
+  | { first_month: string }
+  /** A credit card. Its dates decide the months of the payments. */
+  | { card: { account_id: number; purchase_date: string } }
+);
+/** The API's limits, for a form that offers only what it accepts. A test compares them with its contract. */
+export const purchaseLimits = { payments: 24, monthsAhead: 24 } as const;
+export type PurchasePreview = InCurrency & Gaps & {
+  /** That of the worst month. */
+  health: Health;
+  health_without: Health;
+  /** Null when it is not paid with a credit card. */
+  card: {
+    account_id: number;
+    name: string;
+    /** "0" when it fits. Null when the card has no limit saved. */
+    over_limit_amount: string | null;
+  } | null;
+  months: { month: string; payment: string; money_left_without: string; money_left_with: string; health: Health }[];
+};
 export type MonthResults = {
   month: string;
   totals: (InCurrency & { planned_income: string; received_income: string; planned_expenses: string; paid_expenses: string })[];

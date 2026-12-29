@@ -9,6 +9,8 @@ import type {
   MonthResults,
   NewLink,
   Outlook,
+  Purchase,
+  PurchasePreview,
   SavedItem,
   SavedMonth,
   SetUpBudgets,
@@ -31,6 +33,8 @@ export const budgetApi = {
   month: (month: string) => data<MonthBudget>(`budgets/${month}`),
   /** The six months after the current one. */
   outlook: () => data<Outlook>("budget-outlook"),
+  /** Saves nothing, so it needs no key. */
+  previewPurchase: (purchase: Purchase) => data<PurchasePreview>("budget-purchase-preview", { method: "POST", json: purchase }),
   /** The earlier months that were started, newest first. */
   pastMonths: async () => (await data<{ month: string }[]>("budgets")).map(({ month }) => month),
   results: (month: string) => data<MonthResults>(`budgets/${month}/results`),

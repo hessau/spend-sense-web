@@ -2803,6 +2803,101 @@
         ]
       }
     },
+    "/v1/budget-purchase-preview": {
+      "post": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "purchase_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPurchase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What each month would have left with and without the purchase. Nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_PurchasePreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or a first month or purchase date out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The card was not found or is not active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_setup_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/budget-settings": {
       "get": {
         "tags": [
@@ -8432,6 +8527,72 @@
           }
         }
       },
+      "DataEnvelope_PurchasePreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "currency_id",
+              "currency_code",
+              "health",
+              "health_without",
+              "card",
+              "closing_pending",
+              "roles_missing",
+              "months"
+            ],
+            "properties": {
+              "card": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PurchaseCardResponse",
+                    "description": "Null when it is not paid with a credit card."
+                  }
+                ]
+              },
+              "closing_pending": {
+                "type": "boolean",
+                "description": "As in GET /v1/budget-outlook: a card has a bill to close."
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "health": {
+                "type": "string",
+                "description": "The worst of the months with the purchase.",
+                "pattern": "^(covered|needs_reserve|short)$"
+              },
+              "health_without": {
+                "type": "string",
+                "description": "The worst of the same months without it.",
+                "pattern": "^(covered|needs_reserve|short)$"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PurchasePreviewMonth"
+                },
+                "description": "From the current month to the last payment, and never less than six months after this one."
+              },
+              "roles_missing": {
+                "type": "boolean",
+                "description": "As in GET /v1/budget-outlook: some account has no role yet."
+              }
+            }
+          }
+        }
+      },
       "DataEnvelope_SavedItemResponse": {
         "type": "object",
         "required": [
@@ -10295,6 +10456,26 @@
           }
         }
       },
+      "PreviewCard": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "purchase_date"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "An active credit card in the same currency."
+          },
+          "purchase_date": {
+            "type": "string",
+            "description": "From today to 24 months from now, as YYYY-MM-DD.",
+            "example": "2027-01-15"
+          }
+        },
+        "additionalProperties": false
+      },
       "PreviewInput": {
         "type": "object",
         "required": [
@@ -10315,6 +10496,52 @@
               "null"
             ],
             "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PreviewPurchase": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "amount",
+          "payments"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The whole price: above zero, with no more decimals than the currency has.",
+            "example": "12000"
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PreviewCard",
+                "description": "To pay with a credit card. Send this or first_month."
+              }
+            ]
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "To pay with cash or a debit card: the month of the first payment, as YYYY-MM. The current one\nor one of the next 24. Send this or card.",
+            "example": "2027-01"
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int32",
+            "description": "One payment each month, without interest.",
+            "maximum": 24,
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -10371,6 +10598,121 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserResponse"
+          }
+        }
+      },
+      "PurchaseCardResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "name",
+          "over_limit_amount"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "over_limit_amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How much the purchase would pass the credit limit by, with today's balance. 0 when it fits, and\nnull when the card has no limit saved."
+          }
+        }
+      },
+      "PurchasePreviewMonth": {
+        "type": "object",
+        "required": [
+          "month",
+          "payment",
+          "money_left_without",
+          "money_left_with",
+          "health"
+        ],
+        "properties": {
+          "health": {
+            "type": "string",
+            "description": "Of money_left_with, as in the current month's figures.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "money_left_with": {
+            "type": "string",
+            "description": "money_left_without less every payment up to this month. Can be negative."
+          },
+          "money_left_without": {
+            "type": "string",
+            "description": "Can be negative."
+          },
+          "month": {
+            "type": "string",
+            "example": "2027-01"
+          },
+          "payment": {
+            "type": "string",
+            "description": "What is paid for the purchase in this month. Can be 0."
+          }
+        }
+      },
+      "PurchasePreviewResponse": {
+        "type": "object",
+        "required": [
+          "currency_id",
+          "currency_code",
+          "health",
+          "health_without",
+          "card",
+          "closing_pending",
+          "roles_missing",
+          "months"
+        ],
+        "properties": {
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PurchaseCardResponse",
+                "description": "Null when it is not paid with a credit card."
+              }
+            ]
+          },
+          "closing_pending": {
+            "type": "boolean",
+            "description": "As in GET /v1/budget-outlook: a card has a bill to close."
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "health": {
+            "type": "string",
+            "description": "The worst of the months with the purchase.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "health_without": {
+            "type": "string",
+            "description": "The worst of the same months without it.",
+            "pattern": "^(covered|needs_reserve|short)$"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchasePreviewMonth"
+            },
+            "description": "From the current month to the last payment, and never less than six months after this one."
+          },
+          "roles_missing": {
+            "type": "boolean",
+            "description": "As in GET /v1/budget-outlook: some account has no role yet."
           }
         }
       },
