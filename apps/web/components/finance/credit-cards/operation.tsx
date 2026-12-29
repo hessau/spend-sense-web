@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import { data } from "../../../lib/api/browser";
-import { hasUnknownOutcome, operationStorageKey, readOperation, retainOperation, objectPayload, type PendingOperation } from "../../../lib/financial-operations";
+import { hasUnknownOutcome, operationStorageKey, readOperation, retainOperation, retryLeavesOutcomeUnknown, objectPayload, type PendingOperation } from "../../../lib/financial-operations";
 import { useFinance } from "../workspace";
 import { ErrorNotice, useResource } from "../shared";
 import { ApiError } from "../../../lib/api/client";
@@ -93,8 +93,10 @@ export function useLimitChange(accountId: number, onSuccess: () => void) {
   };
 }
 
-export function useCardOperation<T extends Record<string, unknown>, R>({ scope, path, method = "POST", onSuccess, reusable = false }: {
+export function useCardOperation<T extends Record<string, unknown>, R>({ scope, path, method = "POST", onSuccess, reusable = false, refusalSettles = false }: {
   scope: string; path: string; method?: "POST" | "PATCH"; onSuccess: (result: R) => void; reusable?: boolean;
+  /** The API looks up the original before it checks anything else, so refusing a retry proves that nothing was saved. */
+  refusalSettles?: boolean;
 }) {
   const { userId } = useFinance();
   const storageKey = operationStorageKey(userId, scope);
@@ -133,7 +135,7 @@ export function useCardOperation<T extends Record<string, unknown>, R>({ scope, 
       result = await data<R>(path, { method, json: operation.payload, headers: { "Idempotency-Key": operation.key } });
       if (!objectPayload(result)) throw new ApiError(0, { code: "invalid_response", message: "The operation result could not be read." });
     } catch (err) {
-      if (original || hasUnknownOutcome(err)) {
+      if (original && refusalSettles ? retryLeavesOutcomeUnknown(err) : original || hasUnknownOutcome(err)) {
         setUnknown(true);
         setError(new Error("The outcome is unknown. Balances may have changed. Retry the original operation with its saved values and key. Keep this tab open until it is resolved."));
       } else {

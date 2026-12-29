@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { SpendSenseProvider } from "@spendsense/financial-components";
 import type { ReactNode } from "react";
 import { CardOverviewView, InstallmentDetailView, StatementDetailView } from "../components/finance/credit-cards/views";
+import { TransactionForm } from "../components/finance/transactions";
 import { CardPurchaseForm } from "../components/finance/credit-cards/purchase";
 import { useCardOperation, useLimitChange } from "../components/finance/credit-cards/operation";
 import { CardGate, StatementScreen } from "../components/finance/credit-cards/screens";
@@ -11,15 +12,16 @@ import { summaryFixture, planFixture, scheduleFixture, statementFixture, fixture
 import { billingDate } from "../lib/credit-cards/dates";
 import { ApiError } from "../lib/api/client";
 import { cardApi } from "../lib/credit-cards/api";
+import { recordHref } from "../lib/planned-item";
 import { operationStorageKey } from "../lib/financial-operations";
 import { CardPaymentScreen } from "../components/finance/credit-cards/payment";
 import { CardSetupForm } from "../components/finance/credit-cards/settings";
 import { StatementActions } from "../components/finance/credit-cards/statement-actions";
 
-const mocks = vi.hoisted(() => ({ data: vi.fn(), push: vi.fn(), enabled: true }));
+const mocks = vi.hoisted(() => ({ data: vi.fn(), push: vi.fn(), enabled: true, params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mocks.params,
   usePathname: () => "/accounts/10"
 }));
 vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: mocks.data }));
@@ -64,6 +66,7 @@ beforeEach(() => {
   mocks.data.mockReset();
   sessionStorage.clear();
   mocks.enabled = true;
+  mocks.params = new URLSearchParams();
 });
 
 describe("card presentation", () => {
@@ -238,6 +241,67 @@ async function fillPurchase() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
 }
 describe("card purchase warnings", () => {
+  const planned = (fields: object) => new URLSearchParams(recordHref(
+    { id: 5, name: "Laptop", type: "expense", amount: "900", currency_id: 1, category_id: 2, ...fields }).split("?")[1]);
+  it("does not name another planned item while the original purchase is unresolved", async () => {
+    mocks.params = planned({});
+    mocks.data.mockRejectedValueOnce(new ApiError(0, { code: "network_error" }));
+    purchase();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
+    await screen.findByText(/Original purchase: Laptop/);
+    cleanup();
+    mocks.params = planned({ id: 6, name: "Chair" });
+    purchase();
+    await screen.findByText(/Original purchase: Laptop/);
+    expect(screen.queryByText(/“Chair”/)).not.toBeInTheDocument();
+    expect(screen.getByText(/linked to a planned item/)).toBeInTheDocument();
+  });
+  it("unlocks a lost purchase when its retry proves that nothing was saved", async () => {
+    mocks.params = planned({});
+    mocks.data.mockRejectedValueOnce(new ApiError(0, { code: "network_error" }))
+      .mockRejectedValueOnce(new ApiError(401))
+      .mockRejectedValueOnce(new ApiError(409, { code: "budget_month_not_current", message: "The month has ended." }));
+    purchase();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
+    const retry = () => screen.findByRole("button", { name: "Retry original operation" });
+    await userEvent.click(await retry());
+    // Signing in again says nothing about the original, so it is kept.
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(sessionStorage).toHaveLength(1);
+    await userEvent.click(await retry());
+    expect(await screen.findByText("The month has ended.")).toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+    expect(screen.queryByText(/Original purchase/)).not.toBeInTheDocument();
+  });
+  it.each([
+    ["planned income", { type: "income" }, true],
+    ["a planned expense when card pages are off", {}, false],
+  ])("does not offer a card for %s", async (_, fields, enabled) => {
+    mocks.enabled = enabled;
+    mocks.params = planned(fields);
+    show(<TransactionForm />);
+    const accounts = screen.getByRole("combobox", { name: "Account" });
+    expect(accounts).toHaveTextContent("Cash");
+    await userEvent.click(accounts);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Cash"]);
+  });
+  it("starts filled in for a planned item, and sends the item with the purchase", async () => {
+    mocks.params = new URLSearchParams(recordHref({ id: 5, name: "Laptop", type: "expense", amount: "900", currency_id: 1, category_id: 2 }).split("?")[1]);
+    purchase();
+    expect(screen.getByText(/linked to “Laptop” in your budget/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Full purchase amount/)).toHaveValue("900");
+    expect(screen.getByLabelText("Transaction type")).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
+    await waitFor(() => expect(mocks.data).toHaveBeenCalled());
+    expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ budget_item_id: 5, amount: "900", category_id: 2, description: "Laptop" });
+  });
+
   it("sends the exact regular-preview contract without unsupported fields", async () => {
     const preview = purchase();
     await fillPurchase();

@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
+import NextLink from "next/link";
 import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { Panel } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
+import { recordHref } from "../../../lib/planned-item";
 import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink } from "../api/models";
 import { useBudgetFormat } from "../logic/format";
@@ -110,6 +112,10 @@ export function Items({ budget, stale, change, finish }: {
                   </Stack>
                   <ItemPayments item={item} action={action} onRemove={(link) => askUnlink(item, link)} />
                   <Stack direction="row" sx={{ ml: -2, flexWrap: "wrap", columnGap: 2 }}>
+                    <Button component={NextLink} aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${item.name}`}
+                      href={recordHref({ ...item, amount: item.status === "paid" ? "" : item.unpaid_amount }, budget.accounts)}>
+                      Record {item.type === "income" ? "income" : "payment"}
+                    </Button>
                     <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => { linking.clear(); setLinked(item); })}>Link transaction</Button>
                     <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
                     <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}

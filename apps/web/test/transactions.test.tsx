@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { SpendSenseProvider } from "@spendsense/financial-components";
 import { TransactionDetail, TransactionForm } from "../components/finance/transactions";
 import { ApiError } from "../lib/api/client";
+import { recordHref } from "../lib/planned-item";
 
 const mocks = vi.hoisted(() => ({
   data: vi.fn(),
@@ -225,6 +226,74 @@ describe("saving a new transaction", () => {
     const keys = mocks.data.mock.calls.map((call) => call[1].headers["Idempotency-Key"]);
     expect(keys[0]).not.toBe(keys[1]);
     expect(mocks.data.mock.calls[1]![1].json.amount).toBe("70");
+  });
+});
+
+describe("a new transaction for a planned item", () => {
+  const planned = (fields = {}, available: number[] = []) => new URLSearchParams(recordHref(
+    { id: 5, name: "Rent", type: "expense", amount: "3000.5", currency_id: 2, category_id: 2, ...fields },
+    available.map((account_id) => ({ account_id, role: "available" }))).split("?")[1]);
+
+  it("starts filled in, sends the item with it, and returns to the budget", async () => {
+    mocks.params = planned();
+    mocks.data.mockResolvedValue({ id: 8 });
+    show(<TransactionForm />);
+    expect(screen.getByText(/linked to “Rent” in your budget/)).toBeInTheDocument();
+    await click("Save transaction");
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/budgets"));
+    expect(mocks.data.mock.calls[0]![1].json).toMatchObject(
+      { budget_item_id: 5, type: "expense", amount: "3000.5", currency_id: 2, category_id: 2, description: "Rent" });
+  });
+
+  it("starts with an account marked Available when one fits", () => {
+    for (const [available, name] of [[[2], "Savings"], [[9], "Wallet"], [[], "Wallet"]] as const) {
+      mocks.params = planned({}, [...available]);
+      show(<TransactionForm />);
+      expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(name);
+      cleanup();
+    }
+  });
+
+  it("keeps the type, and the currency when the account has it", async () => {
+    mocks.params = planned();
+    show(<TransactionForm />);
+    await userEvent.click(screen.getByRole("combobox", { name: "Transaction type" }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["expense"]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("combobox", { name: "Account" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Savings" }));
+    expect(screen.getByRole("combobox", { name: "Currency" })).toHaveTextContent("USD");
+  });
+
+  it("retries a lost one for its own item, even when opened for another", async () => {
+    mocks.params = planned();
+    mocks.data.mockRejectedValueOnce(lost()).mockResolvedValueOnce({ id: 8 });
+    const first = show(<TransactionForm />);
+    await click("Save transaction");
+    await screen.findByRole("button", { name: "Retry original request" });
+    first.unmount();
+    mocks.params = planned({ id: 6, name: "Food" });
+    show(<TransactionForm />);
+    expect(screen.queryByText(/“Food”/)).not.toBeInTheDocument();
+    expect(screen.getByText(/linked to a planned item/)).toBeInTheDocument();
+    await click("Retry original request");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(mocks.data.mock.calls[1]).toEqual(mocks.data.mock.calls[0]);
+  });
+
+  it("asks for a category when the planned one is no longer active", async () => {
+    mocks.params = planned({ category_id: 99 });
+    show(<TransactionForm />);
+    expect(screen.getByRole("combobox", { name: "Category" })).not.toHaveTextContent("Food");
+  });
+
+  it("sends no item otherwise", async () => {
+    mocks.data.mockResolvedValue({ id: 8 });
+    show(<TransactionForm />);
+    await fillExpense();
+    await click("Save transaction");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalled());
+    expect(mocks.data.mock.calls[0]![1].json).not.toHaveProperty("budget_item_id");
   });
 });
 
