@@ -1,7 +1,7 @@
 # Other months and budget health
 
 **Status:** Building
-**Updated:** December 28, 2026
+**Updated:** December 29, 2026
 
 ## Purpose
 
@@ -31,7 +31,7 @@ Each step is its own PR, built on slice 4's. The API's PRs merge and deploy firs
 - A month that is 500 short with 500 in reserve says that it needs the reserve.
 - The outlook lists six months for each currency, and says that later card purchases are not in it.
 - The past page opens on the newest earlier month, and another one can be chosen. With none, it says so.
-- An item that was carried over is marked in the month it left.
+- An item that was carried over is marked in the month it left. A payment of it shows in the month of its date.
 - `./scripts/verify` passes at each step.
 
 ## Progress
@@ -49,6 +49,7 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
+| 2026-12-29 | A payment counts in the month of its own date, also for an item that was carried over | The owner's choice in the audit. The API decides it, and the page says so | The month in which the payment was linked |
 | 2026-12-28 | D5: health is one of three short sentences, with a color | Words say what a color or score cannot. The alternative was a score | - |
 | 2026-12-28 | D15: a past month shows plan and payments | They are saved facts. The alternative was to rebuild old balances too | - |
 | 2026-12-28 | D16: the outlook is read only | The alternative was to plan items in future months | - |

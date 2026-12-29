@@ -230,8 +230,9 @@ describe("saving a new transaction", () => {
 });
 
 describe("a new transaction for a planned item", () => {
-  const planned = (fields = {}) => new URLSearchParams(recordHref(
-    { id: 5, name: "Rent", type: "expense", amount: "3000.5", currency_id: 2, category_id: 2, ...fields }).split("?")[1]);
+  const planned = (fields = {}, available: number[] = []) => new URLSearchParams(recordHref(
+    { id: 5, name: "Rent", type: "expense", amount: "3000.5", currency_id: 2, category_id: 2, ...fields },
+    available.map((account_id) => ({ account_id, role: "available" }))).split("?")[1]);
 
   it("starts filled in, sends the item with it, and returns to the budget", async () => {
     mocks.params = planned();
@@ -242,6 +243,15 @@ describe("a new transaction for a planned item", () => {
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/budgets"));
     expect(mocks.data.mock.calls[0]![1].json).toMatchObject(
       { budget_item_id: 5, type: "expense", amount: "3000.5", currency_id: 2, category_id: 2, description: "Rent" });
+  });
+
+  it("starts with an account marked Available when one fits", () => {
+    for (const [available, name] of [[[2], "Savings"], [[9], "Wallet"], [[], "Wallet"]] as const) {
+      mocks.params = planned({}, [...available]);
+      show(<TransactionForm />);
+      expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(name);
+      cleanup();
+    }
   });
 
   it("keeps the type, and the currency when the account has it", async () => {
