@@ -54,6 +54,41 @@ export type BudgetFigures = InCurrency & {
   card_payments_due: string;
   remaining_commitments: string;
   projected_money_left: string;
+  health: Health;
+};
+/** Whether the money covers the plan: yes, only with the reserve, or not even then. */
+export type Health = "covered" | "needs_reserve" | "short";
+/** What makes the months ahead incomplete. */
+export type Gaps = {
+  /** A card has a bill to close, so its newer purchases are missing. */
+  closing_pending: boolean;
+  /** Some account has no role yet, so its money is not counted. */
+  roles_missing: boolean;
+};
+export type Outlook = Gaps & { months: OutlookMonth[] };
+export type OutlookMonth = {
+  month: string;
+  figures: (InCurrency & {
+    income: string;
+    expenses: string;
+    card_payments: string;
+    /** Starts from what the month before leaves. */
+    money_left: string;
+    health: Health;
+  })[];
+};
+export type MonthResults = {
+  month: string;
+  totals: (InCurrency & { planned_income: string; received_income: string; planned_expenses: string; paid_expenses: string })[];
+  items: (InCurrency & Pick<ItemFields, "type" | "name" | "category_id" | "expected_date" | "included"> & {
+    id: number;
+    status: ItemStatus;
+    /** For an item that was carried over to this month, what was still left then. */
+    planned_amount: string;
+    /** Payments count in the month of their own date. */
+    linked_amount: string;
+    carried_over: boolean;
+  })[];
 };
 export type BudgetAccount = {
   account_id: number;

@@ -57,6 +57,19 @@ it("reads the settings and the month", async () => {
   expect(sent().call).toBe("GET budgets/2027-01");
 });
 
+it("reads the months ahead and the earlier ones", async () => {
+  for (const [run, call, value, expected] of [
+    [() => budgetApi.outlook(), "GET budget-outlook", { months: [], closing_pending: false }, { months: [], closing_pending: false }],
+    [() => budgetApi.pastMonths(), "GET budgets", [{ month: "2026-12" }], ["2026-12"]],
+    [() => budgetApi.results("2026-12"), "GET budgets/2026-12/results", { month: "2026-12" }, { month: "2026-12" }],
+  ] as const) {
+    backend.mockReset();
+    answer(value);
+    expect(await run()).toEqual(expected);
+    expect(sent().call).toBe(call);
+  }
+});
+
 it("sets up, starts a month and adds an item with the key it was given", async () => {
   const setup = { timezone: "America/Mexico_City", account_roles: roles };
   const start = { month: "2027-01", account_roles: roles };
@@ -142,7 +155,7 @@ it("passes on the API's refusal", async () => {
 
 it.each([
   "budget-settings/1", "budgets/january", "budgets/2027-1", "budgets/2027-01/accounts", "budgets/2027-01/accounts/x",
-  "budgets/2027-01/items/7", "budgets/2027-01/other", "budget-items", "budget-items/7/other",
+  "budgets/2027-01/items/7", "budgets/2027-01/other", "budgets/2027-01/results/1", "budgets/results", "budget-outlook/1", "budget-items", "budget-items/7/other",
   "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-items/7/carry-over", "budgets/2027-01/carry-overs/7", "budget-links/x", "budget-links/5/other", "budget-templates/x", "budget-templates/3/other", "transactions/9/other", "transactions/9/budget-links/5",
 ])("does not let %s through", async (path) => {
   expect((await boundary(`/api/backend/${path}`)).status).toBe(404);
