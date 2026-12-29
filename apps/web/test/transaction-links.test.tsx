@@ -30,7 +30,7 @@ const link = vi.fn();
 
 beforeEach(() => {
   sessionStorage.clear();
-  links = { unlinked_amount: "400", links: [food], linkable_items: [home] };
+  links = { unlinked_amount: "400", links: [food], linkable_items: [home, { ...home, id: 3, month: "2026-12", expected_date: "2026-12-05" }] };
   shown = transaction;
   link.mockReset().mockImplementation(async () => {
     links = { unlinked_amount: "0", links: [food, { ...food, id: 6, item_id: 8, item_name: "Home", amount: "400" }], linkable_items: [] };
@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><TransactionPage id="9" /></SpendSenseProvider>);
-const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const press = async (name: string | RegExp) => userEvent.click(await screen.findByRole("button", { name }));
 const linked = async () => within(await screen.findByRole("list", { name: "Linked planned items" }));
 
 it("shows the items it pays for and what is not linked", async () => {
@@ -61,8 +61,8 @@ it("shows the items it pays for and what is not linked", async () => {
 it("links what is left to one of the items the API offers", async () => {
   show();
   const choice = await screen.findByLabelText(/^Planned item/);
-  expect(within(choice).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an item", "Home"]);
-  await userEvent.selectOptions(choice, "Home");
+  expect(within(choice).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an item", "Home · enero de 2027", "Home · diciembre de 2026"]);
+  await userEvent.selectOptions(choice, "Home · enero de 2027");
   expect(screen.getByLabelText(/^Amount to link/)).toHaveValue("400");
   await press("Link to budget");
   await waitFor(async () => expect((await linked()).getByText(/^Home/)).toBeInTheDocument());
@@ -74,14 +74,14 @@ it("links what is left to one of the items the API offers", async () => {
 it("saves one link when the answer is lost and the page is loaded again", async () => {
   link.mockRejectedValueOnce(lost());
   const first = show();
-  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · diciembre de 2026");
   await press("Link to budget");
   expect(await screen.findByText(/may already be saved/)).toBeInTheDocument();
   first.unmount();
   // It was saved, so the item is no longer offered.
   links.linkable_items = [];
   show();
-  expect(await screen.findByLabelText(/^Planned item/)).toHaveDisplayValue("Home");
+  expect(await screen.findByLabelText(/^Planned item/)).toHaveDisplayValue("Home · diciembre de 2026");
   await press("Retry original request");
   await waitFor(async () => expect((await linked()).getByText(/^Home/)).toBeInTheDocument());
   expect(link.mock.calls[1]).toEqual(link.mock.calls[0]);
@@ -91,14 +91,14 @@ it("saves one link when the answer is lost and the page is loaded again", async 
 it("explains a refusal", async () => {
   link.mockRejectedValueOnce(new ApiError(409, { code: "budget_link_too_large" }));
   show();
-  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · enero de 2027");
   await press("Link to budget");
   expect(await screen.findByText(/does not have that much left to link/)).toBeInTheDocument();
 });
 
 it("offers to load again when the values after a change could not be read", async () => {
   show();
-  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · enero de 2027");
   link.mockImplementationOnce(async () => {
     mocks.data.mockImplementationOnce(async () => { throw lost(); });
     links = { unlinked_amount: "0", links: [food], linkable_items: [] };
@@ -112,12 +112,12 @@ it("offers to load again when the values after a change could not be read", asyn
 
 it("asks before it removes a link", async () => {
   show();
-  await press("Unlink Food");
+  await press(/^Unlink Food \(enero de 2027, MXN.[\d.]+\)$/);
   await press("Keep it");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(mocks.request).not.toHaveBeenCalled();
-  await press("Unlink Food");
-  const question = within(screen.getByRole("dialog", { name: "Unlink “Food”?" }));
+  await press(/^Unlink Food \(enero de 2027, MXN.[\d.]+\)$/);
+  const question = within(screen.getByRole("dialog", { name: "Unlink “Food · enero de 2027”?" }));
   expect(question.getByText(/MXN.600\.00 will no longer count/)).toBeInTheDocument();
   await userEvent.click(question.getByRole("button", { name: "Unlink" }));
   expect(await screen.findByText("Not linked to a planned item.")).toBeInTheDocument();

@@ -6,7 +6,9 @@ import { useFinance } from "../../../components/finance/workspace";
 import { recordHref } from "../../../lib/planned-item";
 import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink, TemplateFields } from "../api/models";
+import { carryOver } from "../logic/carry-over";
 import { rhythms, useBudgetFormat } from "../logic/format";
+import { itemNames } from "../logic/item-names";
 import { keepCurrency } from "../logic/last-currency";
 import type { useChange } from "../logic/use-change";
 import { useCreate } from "../logic/use-create";
@@ -15,6 +17,7 @@ import { ItemDialog } from "./item-dialog";
 import { ItemPayments, ItemStatusChip } from "./item-payments";
 import { LinkDialog, RetryLink } from "./link-dialog";
 import { Question, type Asked } from "./question";
+import { Unfinished } from "./unfinished";
 
 const lists = [
   { type: "income", title: "Income", add: "Add income", empty: "No income planned yet." },
@@ -65,12 +68,23 @@ export function Items({ budget, stale, change, finish }: {
   const [question, setQuestion] = useState<Asked>();
   const headings = useRef<Partial<Record<ItemType, HTMLElement | null>>>({});
   const disabled = stale || change.busy;
+  const names = itemNames(budget.items, format.day);
+  const nameOf = (item: BudgetItem) => names.get(item.id) ?? item.name;
   // Unlike `disabled`, this keeps the focus on the button while the current values load.
   const action = (run: () => void) => ({
     "aria-disabled": disabled, onClick: () => { if (!disabled) run(); },
     sx: { "&[aria-disabled=true]": { opacity: 0.4, cursor: "default" } },
   });
 
+  function openLink(item: BudgetItem) {
+    linking.clear();
+    setLinked(item);
+  }
+  async function carry(items: BudgetItem[]) {
+    const result = await change.run(() => carryOver(budget.month, items));
+    // The button can go away with the items, which are now in the lists above.
+    if (result === "saved") headings.current[items[0]!.type]?.focus();
+  }
   async function saveEdit(item: BudgetItem, fields: Partial<ItemFields>, fromNowOn: boolean) {
     setProblem(undefined);
     const result = await change.run(() => budgetApi.changeItem(item, fields, fromNowOn), setProblem);
@@ -84,7 +98,7 @@ export function Items({ budget, stale, change, finish }: {
   const removal = async (item: BudgetItem, fromNowOn: boolean) =>
     await change.run(() => budgetApi.removeItem(item, fromNowOn)) === "saved" ? headings.current[item.type] : null;
   const askRemove = (item: BudgetItem) => setQuestion({
-    title: `Remove “${item.name}”?`, action: item.repeats ? "Only this month" : "Remove",
+    title: `Remove “${nameOf(item)}”?`, action: item.repeats ? "Only this month" : "Remove",
     text: (
       <>
         <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
@@ -123,19 +137,19 @@ export function Items({ budget, stale, change, finish }: {
                     {item.repeats ? <Chip size="small" variant="outlined" label={rhythms[item.repeats.every]} /> : null}
                     {item.included ? null : <Chip size="small" label="Excluded" />}
                   </Stack>
-                  <ItemPayments item={item} action={action} onRemove={(link) => askUnlink(item, link)} />
+                  <ItemPayments item={{ ...item, name: nameOf(item) }} action={action} onRemove={(link) => askUnlink({ ...item, name: nameOf(item) }, link)} />
                   <Stack direction="row" sx={{ ml: -2, flexWrap: "wrap", columnGap: 2 }}>
-                    <Button component={NextLink} aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${item.name}`}
+                    <Button component={NextLink} aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${nameOf(item)}`}
                       href={recordHref({ ...item, amount: item.status === "paid" ? "" : item.unpaid_amount }, budget.accounts)}>
                       Record {item.type === "income" ? "income" : "payment"}
                     </Button>
-                    <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => { linking.clear(); setLinked(item); })}>Link transaction</Button>
-                    <Button aria-label={`Edit ${item.name}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
-                    <Button aria-label={`${item.included ? "Exclude" : "Include"} ${item.name}`}
+                    <Button aria-label={`Link a transaction to ${nameOf(item)}`} {...action(() => openLink({ ...item, name: nameOf(item) }))}>Link transaction</Button>
+                    <Button aria-label={`Edit ${nameOf(item)}`} {...action(() => { setProblem(undefined); setEdit(item); })}>Edit</Button>
+                    <Button aria-label={`${item.included ? "Exclude" : "Include"} ${nameOf(item)}`}
                       {...action(() => void change.run(() => budgetApi.changeItem(item, { included: !item.included })))}>
                       {item.included ? "Exclude" : "Include"}
                     </Button>
-                    <Button color="error" aria-label={`Remove ${item.name}`}
+                    <Button color="error" aria-label={`Remove ${nameOf(item)}`}
                       {...action(() => askRemove(item))}>Remove</Button>
                   </Stack>
                 </Box>
@@ -144,6 +158,7 @@ export function Items({ budget, stale, change, finish }: {
           </Panel>
         );
       })}
+      <Unfinished items={budget.unfinished_items} accounts={budget.accounts} action={action} onLink={openLink} onCarry={(items) => void carry(items)} onUnlink={askUnlink} />
       {add ? <ItemDialog kind="new" month={adding.original?.month ?? budget.month} title={lists.find(({ type }) => type === add)!.add} type={add}
         values={added && { ...added, schedule: adding.original?.template }} currency={currency}
         busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={() => setAsked(undefined)}
@@ -153,11 +168,11 @@ export function Items({ budget, stale, change, finish }: {
           void adding.submit({ month: budget.month, ...(schedule ? { template: { ...fields, ...schedule } } : { item: { ...fields, expected_date: date, included: true } }) });
         }} /> : null}
       {unsure ? <RetryLink name={unsure.item.name} amount={format.amount(unsure.link.amount, unsure.item)} busy={linking.busy} error={linking.error}
-        onRetry={() => { setLinked(budget.items.find(({ id }) => id === unsure.item.id)); void linking.submit(unsure); }} />
+        onRetry={() => { setLinked([...budget.items, ...budget.unfinished_items].find(({ id }) => id === unsure.item.id)); void linking.submit(unsure); }} />
         : linked ? <LinkDialog key={linked.id} item={linked} busy={linking.busy} error={linking.error} onClose={() => setLinked(undefined)}
           onSubmit={(link) => void linking.submit({ link,
             item: { id: linked.id, name: linked.name, currency_id: linked.currency_id, currency_code: linked.currency_code } })} /> : null}
-      {edit ? <ItemDialog kind={edit.repeats ? "repeating" : "once"} month={budget.month} title={`Edit ${edit.name}`} type={edit.type} values={edit}
+      {edit ? <ItemDialog kind={edit.repeats ? "repeating" : "once"} month={budget.month} title={`Edit ${nameOf(edit)}`} type={edit.type} values={edit}
         busy={change.busy} error={problem} onClose={() => setEdit(undefined)}
         onSubmit={(fields, { date }, fromNowOn) => void saveEdit(edit, { ...fields, expected_date: date, included: edit.included }, fromNowOn)} /> : null}
       <Question asked={question} busy={change.busy} disabled={disabled} onClose={() => setQuestion(undefined)} />

@@ -24,6 +24,8 @@ const row = (id: number, description: string): LinkableTransaction =>
 const account = (account_id: number, role: "available" | "reserve") => ({ account_id, role, name: `Account ${account_id}`, balances: [] });
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
+let unfinished: BudgetItem[];
+const carry = vi.fn();
 const link = vi.fn();
 const linkable = vi.fn();
 const unlink = vi.fn();
@@ -31,14 +33,17 @@ const unlink = vi.fn();
 beforeEach(() => {
   sessionStorage.clear();
   items = [rent];
+  unfinished = [];
+  carry.mockReset();
   link.mockReset().mockImplementation(async () => { items = [partly]; return { id: 5 }; });
   linkable.mockReset().mockResolvedValue({ data: [row(9, "Landlord"), row(10, "Groceries")], pagination: { has_more: false } });
   unlink.mockReset().mockImplementation(async () => { items = [rent]; });
   mocks.request.mockReset().mockImplementation(async (path: string) => path.startsWith("budget-links/") ? unlink(path) : linkable(path));
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown; headers: Record<string, string> }) => {
     if (path === "budget-items/7/links") return link(options!.json, options!.headers["Idempotency-Key"]);
+    if (path === "budgets/2027-01/carry-overs") return carry(options!.json);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: "2027-01" };
-    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [account(4, "available"), account(5, "reserve")], cards: [], figures: [], items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
+    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [account(4, "available"), account(5, "reserve")], cards: [], figures: [], items, unfinished_items: unfinished, repeating_items: [] } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);
@@ -166,4 +171,135 @@ it("unlinks a transaction and keeps the focus on the page", async () => {
   expect(unlink.mock.calls).toEqual([["budget-links/5"]]);
   expect(screen.queryByRole("list", { name: "Transactions for Rent" })).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+});
+
+const late: BudgetItem = { ...partly, id: 4, version: 3, expected_date: "2026-12-05" };
+
+it("tells apart two unfinished items of the same name", async () => {
+  unfinished = [late, { ...late, id: 15, expected_date: "2026-12-31" }];
+  show();
+  expect(await screen.findByRole("checkbox", { name: /^Choose Rent \(.*31.*\) \(diciembre de 2026\)$/ })).toBeInTheDocument();
+  const names = screen.getAllByRole("checkbox").map((box) => box.getAttribute("aria-label")).filter(Boolean);
+  expect(new Set(names).size).toBe(2);
+});
+
+it("carries over what the last month left, apart from this month's item of the same name", async () => {
+  unfinished = [late];
+  carry.mockImplementation(async () => { items = [rent, { ...late, expected_date: "2027-01-10" }]; unfinished = []; });
+  show();
+  const left = within(await screen.findByRole("region", { name: "Left from diciembre de 2026" }));
+  expect(left.getByRole("heading", { name: "Rent" })).toBeInTheDocument();
+  // What is left of it, not the whole plan.
+  expect(left.getByText(/^MXN.3,111\.00$/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("checkbox", { name: "Choose Rent (diciembre de 2026)" }));
+  await press("Carry over selected");
+  // Both are called the same now, so the date tells their buttons apart.
+  expect(await screen.findAllByRole("heading", { name: "Rent" })).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Edit Rent (15 ene)" })).toBeInTheDocument();
+  expect(carry.mock.calls).toEqual([[{ items: [{ id: 4, expected_version: 3 }] }]]);
+  expect(screen.queryByRole("region", { name: /^Left from/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+  await press("Remove Rent (10 ene)");
+  expect(await screen.findByRole("dialog", { name: "Remove “Rent (10 ene)”?" })).toBeInTheDocument();
+});
+
+it("says why an item could not be carried over", async () => {
+  unfinished = [late];
+  carry.mockImplementation(async () => { unfinished = []; throw new ApiError(409, { code: "budget_nothing_to_carry_over" }); });
+  show();
+  await screen.findByRole("region", { name: "Left from diciembre de 2026" });
+  await userEvent.click(screen.getByRole("checkbox", { name: "Choose Rent (diciembre de 2026)" }));
+  await press("Carry over selected");
+  expect(await screen.findByText(/none was carried over/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("region", { name: /^Left from/ })).not.toBeInTheDocument());
+});
+
+it("tries once more by itself with the items that did not change", async () => {
+  const water = { ...late, id: 5, version: 1, name: "Water" };
+  const phone = { ...late, id: 6, version: 2, name: "Phone" };
+  unfinished = [late, water, phone];
+  // Water got another amount and the phone was paid, both on another device.
+  carry.mockImplementationOnce(async () => {
+    unfinished = [late, { ...water, version: 2, unpaid_amount: "900" }];
+    throw new ApiError(409, { code: "budget_version_conflict" });
+  }).mockImplementationOnce(async () => { unfinished = unfinished.slice(1); });
+  show();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
+  await press("Carry over selected");
+  expect(await screen.findByText("1 item was carried over. “Water” changed, so check it and carry it over again. Nothing is left to carry over of “Phone”.")).toBeInTheDocument();
+  expect(carry).toHaveBeenCalledTimes(2);
+  expect(carry.mock.calls[1]).toEqual([{ items: [{ id: 4, expected_version: 3 }] }]);
+  // It waits, ticked, with the amount that is saved now.
+  expect(await screen.findByRole("checkbox", { name: "Choose Water (diciembre de 2026)" })).toBeChecked();
+  expect(screen.getAllByText(/MXN.900\.00/)[0]).toBeInTheDocument();
+});
+
+it("looks at what is saved before it repeats a carryover whose answer was lost", async () => {
+  unfinished = [late];
+  carry.mockImplementationOnce(async () => { unfinished = []; items = [rent, late]; throw lost(); });
+  show();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Choose Rent (diciembre de 2026)" }));
+  await press("Carry over selected");
+  await waitFor(() => expect(screen.queryByRole("region", { name: /^Left from/ })).not.toBeInTheDocument());
+  expect(carry).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(/response was lost/)).not.toBeInTheDocument();
+});
+
+it("sends a carryover that never arrived again, but not more than once", async () => {
+  unfinished = [late];
+  carry.mockRejectedValue(lost());
+  show();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Choose Rent (diciembre de 2026)" }));
+  await press("Carry over selected");
+  expect(await screen.findByText(/response was lost/)).toBeInTheDocument();
+  expect(carry).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("checkbox", { name: "Choose Rent (diciembre de 2026)" })).toBeChecked();
+});
+
+it("does not try again when the month has ended", async () => {
+  unfinished = [late];
+  carry.mockRejectedValue(new ApiError(409, { code: "budget_month_not_current" }));
+  show();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Choose Rent (diciembre de 2026)" }));
+  await press("Carry over selected");
+  expect(await screen.findByText(/The month has ended/)).toBeInTheDocument();
+  expect(carry).toHaveBeenCalledTimes(1);
+});
+
+it("records or links a late payment without moving the item", async () => {
+  unfinished = [late];
+  const send = mocks.data.getMockImplementation()!;
+  mocks.data.mockImplementation(async (path: string, options) => {
+    if (path !== "budget-items/4/links") return send(path, options);
+    unfinished = [];
+    return link(options.json);
+  });
+  show();
+  const href = (await screen.findByRole("link", { name: "Record payment for Rent (diciembre de 2026)" })).getAttribute("href")!;
+  expect(new URLSearchParams(href.split("?")[1]).get("budget_item_id")).toBe("4");
+  await press("Link a transaction to Rent (diciembre de 2026)");
+  await userEvent.click(await screen.findByRole("radio", { name: /Groceries/ }));
+  await press("Link");
+  await closed();
+  expect(link).toHaveBeenCalledWith({ transaction_id: 10, amount: "5000.5" });
+  await waitFor(() => expect(screen.queryByRole("region", { name: /^Left from/ })).not.toBeInTheDocument());
+});
+
+it("carries over several at once, all of them or only what is chosen", async () => {
+  const water = { ...late, id: 5, version: 1, name: "Water" };
+  const phone = { ...late, id: 6, version: 2, name: "Phone" };
+  unfinished = [late, water, phone];
+  carry.mockImplementation(async () => { unfinished = [phone]; });
+  show();
+  const box = (name: string) => screen.getByRole("checkbox", { name });
+  const button = await screen.findByRole("button", { name: "Carry over selected" });
+  expect(button).toBeDisabled();
+  await userEvent.click(box("Select all"));
+  expect(box("Choose Phone (diciembre de 2026)")).toBeChecked();
+  await userEvent.click(box("Choose Phone (diciembre de 2026)"));
+  expect(box("Select all")).not.toBeChecked();
+  await userEvent.click(button);
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Select all" })).not.toBeInTheDocument());
+  expect(carry.mock.calls).toEqual([[{ items: [{ id: 4, expected_version: 3 }, { id: 5, expected_version: 1 }] }]]);
+  expect(box("Choose Phone (diciembre de 2026)")).not.toBeChecked();
 });
