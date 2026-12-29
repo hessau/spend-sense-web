@@ -21,6 +21,7 @@ const partly: BudgetItem = { ...rent, status: "partially_paid", linked_amount: "
   links: [{ id: 5, transaction_id: 9, description: "Landlord", transaction_date: "2027-01-10T18:00:00Z", amount: "5000", on_card: true }] };
 const row = (id: number, description: string): LinkableTransaction =>
   ({ id, description, account_name: "Wallet", transaction_date: "2027-01-10T18:00:00Z", amount: "6000", unlinked_amount: "5000.5" });
+const account = (account_id: number, role: "available" | "reserve") => ({ account_id, role, name: `Account ${account_id}`, balances: [] });
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
 const link = vi.fn();
@@ -37,7 +38,7 @@ beforeEach(() => {
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown; headers: Record<string, string> }) => {
     if (path === "budget-items/7/links") return link(options!.json, options!.headers["Idempotency-Key"]);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: "2027-01" };
-    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures: [], items } satisfies MonthBudget;
+    return { month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 1, accounts: [account(4, "available"), account(5, "reserve")], cards: [], figures: [], items } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);
@@ -80,7 +81,7 @@ it("opens the transaction form with what is left to pay", async () => {
   show();
   const href = (await screen.findByRole("link", { name: "Record payment for Rent" })).getAttribute("href")!;
   expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({ budget_item_id: "7", description: "Rent", type: "expense",
-    amount: "3111", currency_id: "1", category_id: "2", returnTo: "/budgets" });
+    amount: "3111", currency_id: "1", category_id: "2", accounts: "4", returnTo: "/budgets" });
 });
 
 it("links part of a transaction, starting from all that is left of it", async () => {

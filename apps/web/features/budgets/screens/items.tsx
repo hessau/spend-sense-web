@@ -113,7 +113,7 @@ export function Items({ budget, stale, change, finish }: {
                   <ItemPayments item={item} action={action} onRemove={(link) => askUnlink(item, link)} />
                   <Stack direction="row" sx={{ ml: -2, flexWrap: "wrap", columnGap: 2 }}>
                     <Button component={NextLink} aria-label={`Record ${item.type === "income" ? "income" : "payment"} for ${item.name}`}
-                      href={recordHref({ ...item, amount: item.status === "paid" ? "" : item.unpaid_amount })}>
+                      href={recordHref({ ...item, amount: item.status === "paid" ? "" : item.unpaid_amount }, budget.accounts)}>
                       Record {item.type === "income" ? "income" : "payment"}
                     </Button>
                     <Button aria-label={`Link a transaction to ${item.name}`} {...action(() => { linking.clear(); setLinked(item); })}>Link transaction</Button>
