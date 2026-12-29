@@ -54,6 +54,7 @@ export function BudgetScreen() {
         description="See how much money should be left at the end of the month. Plans do not move money."
         actions={month ? (
           <>
+            <Button component={NextLink} href="/budgets/repeating">Repeating items</Button>
             <Button component={NextLink} href="/budgets/outlook">Next months</Button>
             <Button component={NextLink} href="/budgets/past">Past months</Button>
           </>

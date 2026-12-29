@@ -13,7 +13,7 @@ export function PastScreen() {
   const months = useResource(budgetApi.pastMonths, []);
   return (
     <OtherPage title="Past months" error={months.error} reload={months.reload}
-      description="What you planned, and what you paid or received for it. Spending that was not planned is not included.">
+      description="What you planned, and what you paid or received for it. A payment counts in the month of its date. Spending that was not planned is not included.">
       {!months.value ? null
         : months.value.length ? <PastMonths months={months.value} />
         : <Empty>There are no past months yet. This month will be here when the next one starts.</Empty>}
