@@ -154,6 +154,15 @@ it("shows a forecast for each currency and saves nothing by looking", async () =
   expect(save).not.toHaveBeenCalled();
 });
 
+it("lists the repeating items that starting the month will add", async () => {
+  month = { ...forecast, repeating_items: [
+    { type: "expense", name: "Rent", currency_id: 1, currency_code: "MXN", amount: "8000.5", expected_date: "2027-01-31" }] };
+  show();
+  const list = within(await screen.findByRole("region", { name: "Repeating items" }));
+  expect(list.getByRole("listitem")).toHaveTextContent(/RentExpense · 31 ene.*MXN.8,000\.50/);
+  expect(save).not.toHaveBeenCalled();
+});
+
 it("starts the month and asks only about accounts without a role", async () => {
   month = { ...forecast, accounts: [...forecast.accounts, { account_id: 2, name: "Savings", role: null, balances: [] }] };
   show();

@@ -5,8 +5,8 @@ import { Panel } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
 import { recordHref } from "../../../lib/planned-item";
 import { budgetApi } from "../api/budget-api";
-import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink } from "../api/models";
-import { useBudgetFormat } from "../logic/format";
+import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink, TemplateFields } from "../api/models";
+import { rhythms, useBudgetFormat } from "../logic/format";
 import { keepCurrency } from "../logic/last-currency";
 import type { useChange } from "../logic/use-change";
 import { useCreate } from "../logic/use-create";
@@ -31,19 +31,27 @@ export function Items({ budget, stale, change, finish }: {
   const format = useBudgetFormat();
   const [asked, setAsked] = useState<ItemType>();
   // The month goes with the item, so that a lost answer can still be found out after the month ends.
-  type Addition = { month: string; item: ItemFields };
+  type Addition = { month: string } & ({ item: ItemFields; template?: undefined } | { item?: undefined; template: TemplateFields });
   const sent = useRef<Addition>(undefined);
   const adding = useCreate<Addition>("budget:item", (addition, key) => {
     sent.current = addition;
-    return budgetApi.addItem(addition.month, addition.item, key);
+    const { month, item, template } = addition;
+    return item ? budgetApi.addItem(month, item, key) : budgetApi.addTemplate(template, key, month);
   }, (error) => {
     setAsked(undefined);
-    // It is not in the list that is shown, so say where it went.
-    const late = !error && sent.current && sent.current.month !== budget.month ? sent.current : undefined;
-    finish(error, late && `“${late.item.name}” was saved in ${format.month(late.month)}, which has ended.`);
+    // When it is not in the list that is shown, say where it went.
+    const { month, item, template } = sent.current!;
+    const name = (item ?? template).name;
+    const other = template?.month && template.month !== Number(month.slice(5)) ? template.month : undefined;
+    finish(error, error ? undefined
+      : other ? `“${name}” was saved. It comes every year in ${format.monthName(other)}.`
+      : month !== budget.month ? `“${name}” was saved in ${format.month(month)}, which has ended.` : undefined);
   });
+  const added = adding.original?.item ?? adding.original?.template;
+  // A currency is not a guess when there is only one.
+  const currency = budget.figures.length === 1 ? budget.figures[0]!.currency_id : undefined;
   // An addition whose outcome is still unknown opens by itself, so that it can be retried.
-  const add = asked ?? adding.original?.item.type;
+  const add = asked ?? added?.type;
   // The item goes with the link, so that a lost answer can be named when the page is loaded again.
   type Linking = { item: Pick<BudgetItem, "id" | "name" | "currency_id" | "currency_code">; link: NewLink };
   const [linked, setLinked] = useState<BudgetItem>();
@@ -63,9 +71,9 @@ export function Items({ budget, stale, change, finish }: {
     sx: { "&[aria-disabled=true]": { opacity: 0.4, cursor: "default" } },
   });
 
-  async function saveEdit(item: BudgetItem, fields: ItemFields) {
+  async function saveEdit(item: BudgetItem, fields: Partial<ItemFields>, fromNowOn: boolean) {
     setProblem(undefined);
-    const result = await change.run(() => budgetApi.changeItem(item, fields), setProblem);
+    const result = await change.run(() => budgetApi.changeItem(item, fields, fromNowOn), setProblem);
     if (result !== "invalid") setEdit(undefined);
   }
   const askUnlink = (item: BudgetItem, link: ItemLink) => setQuestion({
@@ -73,15 +81,19 @@ export function Items({ budget, stale, change, finish }: {
     text: <Typography>{format.amount(link.amount, item)} will no longer count for this item. The transaction stays.</Typography>,
     run: async () => await change.run(() => budgetApi.removeLink(link.id)) === "saved" ? headings.current[item.type] : null,
   });
+  const removal = async (item: BudgetItem, fromNowOn: boolean) =>
+    await change.run(() => budgetApi.removeItem(item, fromNowOn)) === "saved" ? headings.current[item.type] : null;
   const askRemove = (item: BudgetItem) => setQuestion({
-    title: `Remove “${item.name}”?`, action: "Remove",
+    title: `Remove “${item.name}”?`, action: item.repeats ? "Only this month" : "Remove",
     text: (
       <>
         <Typography>It leaves this month’s plan and figures. No transaction or balance changes.</Typography>
+        {item.repeats ? <Typography sx={{ mt: 2 }}>It repeats, so choose whether later months should still get it.</Typography> : null}
         {item.links.length ? <Typography sx={{ mt: 2 }}>Its transactions stay linked to it. To use them for another item, unlink them first.</Typography> : null}
       </>
     ),
-    run: async () => await change.run(() => budgetApi.removeItem(item)) === "saved" ? headings.current[item.type] : null,
+    run: () => removal(item, false),
+    other: item.repeats ? { action: "From now on", run: () => removal(item, true) } : undefined,
   });
 
   return (
@@ -108,6 +120,7 @@ export function Items({ budget, stale, change, finish }: {
                       {categories.find(({ id }) => id === item.category_id)?.name ?? `Category ${item.category_id}`} · {format.day(item.expected_date)}
                     </Typography>
                     <ItemStatusChip item={item} />
+                    {item.repeats ? <Chip size="small" variant="outlined" label={rhythms[item.repeats.every]} /> : null}
                     {item.included ? null : <Chip size="small" label="Excluded" />}
                   </Stack>
                   <ItemPayments item={item} action={action} onRemove={(link) => askUnlink(item, link)} />
@@ -131,17 +144,22 @@ export function Items({ budget, stale, change, finish }: {
           </Panel>
         );
       })}
-      {add ? <ItemDialog budget={budget} month={adding.original?.month} title={lists.find(({ type }) => type === add)!.add} type={add} values={adding.original?.item}
-        busy={adding.busy} locked={!!adding.original} error={adding.error}
-        onSubmit={(item) => { setAsked(add); keepCurrency(userId, item.currency_id); void adding.submit({ month: budget.month, item }); }} onClose={() => setAsked(undefined)} /> : null}
+      {add ? <ItemDialog kind="new" month={adding.original?.month ?? budget.month} title={lists.find(({ type }) => type === add)!.add} type={add}
+        values={added && { ...added, schedule: adding.original?.template }} currency={currency}
+        busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={() => setAsked(undefined)}
+        onSubmit={(fields, { date, schedule }) => {
+          setAsked(add);
+          keepCurrency(userId, fields.currency_id);
+          void adding.submit({ month: budget.month, ...(schedule ? { template: { ...fields, ...schedule } } : { item: { ...fields, expected_date: date, included: true } }) });
+        }} /> : null}
       {unsure ? <RetryLink name={unsure.item.name} amount={format.amount(unsure.link.amount, unsure.item)} busy={linking.busy} error={linking.error}
         onRetry={() => { setLinked(budget.items.find(({ id }) => id === unsure.item.id)); void linking.submit(unsure); }} />
         : linked ? <LinkDialog key={linked.id} item={linked} busy={linking.busy} error={linking.error} onClose={() => setLinked(undefined)}
           onSubmit={(link) => void linking.submit({ link,
             item: { id: linked.id, name: linked.name, currency_id: linked.currency_id, currency_code: linked.currency_code } })} /> : null}
-      {edit ? <ItemDialog budget={budget} title={`Edit ${edit.name}`} type={edit.type} values={edit}
-        busy={change.busy} error={problem}
-        onSubmit={(fields) => void saveEdit(edit, fields)} onClose={() => setEdit(undefined)} /> : null}
+      {edit ? <ItemDialog kind={edit.repeats ? "repeating" : "once"} month={budget.month} title={`Edit ${edit.name}`} type={edit.type} values={edit}
+        busy={change.busy} error={problem} onClose={() => setEdit(undefined)}
+        onSubmit={(fields, { date }, fromNowOn) => void saveEdit(edit, { ...fields, expected_date: date, included: edit.included }, fromNowOn)} /> : null}
       <Question asked={question} busy={change.busy} disabled={disabled} onClose={() => setQuestion(undefined)} />
     </>
   );
