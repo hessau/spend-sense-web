@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { BudgetSettings, MonthBudget } from "../features/budgets/api/models";
 import type { AccountResponse, AccountType, Category, Currency } from "../lib/api/models";
@@ -6,9 +7,9 @@ const origin = process.env.SPENDSENSE_E2E_BASE_URL || "http://localhost:3000";
 const state = process.env.SPENDSENSE_E2E_STORAGE_STATE;
 const allowWrites = process.env.SPENDSENSE_E2E_ALLOW_WRITES === "1";
 const unique = (label: string) => `E2E ${label} ${Date.now()} ${Math.random().toString(36).slice(2, 7)}`;
-async function api<T>(page: Page, path: string, input?: unknown) {
+async function api<T>(page: Page, path: string, input?: unknown, key?: string) {
   const response = await page.request.fetch(`/api/backend/${path}`, {
-    method: input === undefined ? "GET" : "POST", data: input, headers: { Origin: origin },
+    method: input === undefined ? "GET" : "POST", data: input, headers: { Origin: origin, ...(key ? { "Idempotency-Key": key } : {}) },
   });
   expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
   return (await response.json()).data as T;
@@ -46,16 +47,21 @@ async function openMonth(page: Page, account: AccountResponse) {
   await expect(own).toBeChecked();
 }
 
-test("starts the month, then adds, excludes, edits and removes an expense", async ({ page }) => {
-  test.slow();
+async function newAccount(page: Page) {
   const currency = (await api<Currency[]>(page, "currencies"))[0]!;
   const type = (await api<AccountType[]>(page, "account-types")).find((t) => t.category === "transactional")!;
-  // Other tests turn off the categories they add.
-  const category = (await api<Category[]>(page, "categories")).find((c) => c.type === "expense" && c.is_system)!;
   const account = await api<AccountResponse>(page, "accounts", {
     name: unique("budget"), account_type_id: type.id,
     currencies: [{ currency_id: currency.id, is_primary: true, opening_balance: "5000" }],
   });
+  return { account, currency };
+}
+
+test("starts the month, then adds, excludes, edits and removes an expense", async ({ page }) => {
+  test.slow();
+  // Other tests turn off the categories they add.
+  const category = (await api<Category[]>(page, "categories")).find((c) => c.type === "expense" && c.is_system)!;
+  const { account, currency } = await newAccount(page);
   try {
     await openMonth(page, account);
     const expense = unique("rent");
@@ -111,6 +117,65 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
     await shows(undefined);
     // On a phone too, nothing is wider than the screen.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await api(page, `accounts/${account.id}/close`, {});
+  }
+});
+
+test("pays a planned expense with a new transaction, then moves the link", async ({ page }) => {
+  test.slow();
+  const category = (await api<Category[]>(page, "categories")).find((c) => c.type === "expense" && c.is_system)!;
+  const { account, currency } = await newAccount(page);
+  try {
+    await openMonth(page, account);
+    const { current_month: month } = await api<BudgetSettings>(page, "budget-settings");
+    const name = unique("bill");
+    await api(page, `budgets/${month}/items`, {
+      type: "expense", name, category_id: category.id, currency_id: currency.id, amount: "1200", expected_date: `${month}-15`,
+    }, randomUUID());
+    // Other tests can use the same user at the same time, so look only at this item.
+    const saved = async () => {
+      const { status, linked_amount, unpaid_amount } = (await api<MonthBudget>(page, `budgets/${month}`)).items.find((item) => item.name === name)!;
+      return { status, linked: Number(linked_amount), unpaid: Number(unpaid_amount) };
+    };
+
+    await page.getByRole("link", { name: "Budget", exact: true }).click();
+    await page.getByRole("link", { name: `Record payment for ${name}` }).click();
+    await expect(page.getByText(`linked to “${name}”`)).toBeVisible();
+    await expect(page.getByLabel("Amount")).toHaveValue(/^1200(\.0+)?$/);
+    await page.getByRole("combobox", { name: "Account" }).click();
+    await page.getByRole("option", { name: account.name }).click();
+    // The API saves both, but its answer never arrives.
+    await page.route("**/api/backend/transactions", async (route) => {
+      await route.fetch();
+      await route.abort();
+    }, { times: 1 });
+    await page.getByRole("button", { name: "Save transaction" }).click();
+    await page.getByRole("button", { name: "Retry original request" }).click();
+    await expect(page).toHaveURL(/\/budgets$/);
+    const payments = page.getByRole("list", { name: `Transactions for ${name}` });
+    await expect(payments.getByRole("listitem")).toHaveCount(1);
+    expect(await saved()).toEqual({ status: "paid", linked: 1200, unpaid: 0 });
+
+    await payments.getByRole("link", { name }).click();
+    await page.getByRole("button", { name: `Unlink ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Unlink" }).click();
+    await expect(page.getByText("Not linked to a planned item.")).toBeVisible();
+    expect(await saved()).toEqual({ status: "unpaid", linked: 0, unpaid: 1200 });
+
+    await page.goto("/budgets");
+    await page.getByRole("button", { name: `Link a transaction to ${name}` }).click();
+    const dialog = page.getByRole("dialog", { name: `Link a transaction to ${name}` });
+    await dialog.getByRole("radio", { name }).click();
+    await dialog.getByLabel("Amount to link").fill("500");
+    await dialog.getByRole("button", { name: "Link", exact: true }).click();
+    await expect(payments).toContainText("500.00");
+    expect(await saved()).toEqual({ status: "partially_paid", linked: 500, unpaid: 700 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+    await page.getByRole("button", { name: `Remove ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
   } finally {
     await api(page, `accounts/${account.id}/close`, {});
   }

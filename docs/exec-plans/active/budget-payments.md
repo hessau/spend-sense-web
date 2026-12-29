@@ -44,11 +44,12 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 - [x] Step 2 (December 28, 2026)
 - [x] Step 3 (December 28, 2026)
 - [x] Step 4 (December 28, 2026)
-- [ ] Step 5
+- [x] Step 5 (December 28, 2026)
 
 ## Surprises & Discoveries
 
-None yet.
+- A refused retry of a card purchase kept the tab locked, although it proves that nothing was saved. Recording for an item made that easier to reach, so new purchases now unlock. Statement payments and allocations keep the old behavior, because this was not checked for them.
+- The transaction form starts with the first account that fits, which can be a savings account. It did so before this work.
 
 ## Decision Log
 
@@ -64,4 +65,4 @@ None yet.
 
 ## Outcomes & Retrospective
 
-To fill in when finished.
+All five steps are built. Both budget browser tests pass at desktop and phone size on a production build, with a stand-in sign-in. To close: merge, deploy the API first, and try it once with a real session.

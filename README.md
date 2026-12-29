@@ -47,7 +47,7 @@ The login page explains missing configuration. Finance routes require a session.
 - `/accounts`, `/accounts/new`, `/accounts/:id`, `/accounts/:id/edit`: filters, metadata, balances, recent history, account status changes, currency addition/reactivation/deactivation and primary-currency changes.
 - `/categories`: personal category create/edit/lifecycle controls and immutable system categories.
 - `/transactions`, `/transactions/new`, `/transactions/:id`: combined filters, pagination, details, income/expense/adjustment forms and confirmed deletion. Transfer movements resolve to their whole transfer for details and mutations.
-- `/budgets`: this month's budget. Set up once, then start each month; before that, its figures are a forecast. It is not in the menu until payments can be linked.
+- `/budgets`: this month's budget. Set up once, then start each month; before that, its figures are a forecast. Each item can be paid from here: record a transaction for it, or link one that exists. The page of a transaction shows its links too.
 - `/transfers/new`: same/cross-currency transfer review, exact amounts and rate, duplicate-submit protection and unknown-outcome recovery.
 - `/settings`: read-only completed profile.
 
@@ -99,7 +99,7 @@ Log in as a **test user**, complete its profile, then close the codegen browser.
 SPENDSENSE_E2E_STORAGE_STATE=.auth/complete.json SPENDSENSE_E2E_ALLOW_WRITES=1 pnpm test:e2e
 ```
 
-The budget test (`budgets.spec.ts`) uses the same session. It sets budgets up, starts the month or continues in it, depending on where that user is, and can run again. It can run at the same time as the other tests, with the same user.
+The budget test (`budgets.spec.ts`) uses the same session. It sets budgets up, starts the month or continues in it, depending on where that user is, and can run again. It also records and links payments for a planned item. It can run at the same time as the other tests, with the same user.
 
 Onboarding additionally uses `SPENDSENSE_E2E_PENDING_STORAGE_STATE=.auth/pending.json`: capture a fresh authenticated user before completing its local profile. This scenario runs only on desktop, and needs a fresh pending user on subsequent runs. Set `SPENDSENSE_E2E_BASE_URL` to test an already-running deployed frontend. Tests create clearly named E2E financial records; closed accounts retain history, so use a disposable database. The authenticated card and cash write scenarios passed against an isolated database; see the credit card validation record. Fresh-user onboarding remains a separately configured scenario.
 
