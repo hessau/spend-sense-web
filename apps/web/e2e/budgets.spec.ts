@@ -172,6 +172,18 @@ test("pays a planned expense with a new transaction, then moves the link", async
     await dialog.getByRole("button", { name: "Link", exact: true }).click();
     await expect(payments).toContainText("500.00");
     expect(await saved()).toEqual({ status: "partially_paid", linked: 500, unpaid: 700 });
+
+    // The same payment, now as the last one.
+    await payments.getByRole("button", { name: /^Unlink/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Unlink" }).click();
+    await expect(payments).toHaveCount(0);
+    await page.getByRole("button", { name: `Link a transaction to ${name}` }).click();
+    await dialog.getByRole("radio", { name }).click();
+    await dialog.getByLabel("Amount to link").fill("500");
+    await dialog.getByRole("checkbox", { name: "This is the final payment" }).check();
+    await dialog.getByRole("button", { name: "Link", exact: true }).click();
+    await expect(payments).toContainText("Final payment");
+    expect(await saved()).toEqual({ status: "paid", linked: 500, unpaid: 0 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
     await page.getByRole("button", { name: `Remove ${name}` }).click();
