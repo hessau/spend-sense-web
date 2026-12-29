@@ -56,7 +56,7 @@ beforeEach(() => {
     // The API's figure, not a sum made by the page.
     const figures = currencies.map(([currency_id, currency_code]) => ({ currency_id, currency_code, projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
       reserve: "2", income_expected: "3", planned_expenses: "4", unpaid_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }));
-    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items, repeating_items: [] } satisfies MonthBudget;
+    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);

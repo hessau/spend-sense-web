@@ -82,6 +82,14 @@ it("sends the version a role or item change is based on", async () => {
   expect(sent()).toEqual({ call: "PATCH budget-items/7", key: null, body: { included: false, expected_version: 2 } });
 });
 
+it("carries items over together, each from its version", async () => {
+  const moved = [{ id: 7, version: 3 }, { id: 8, version: 2 }];
+  answer(moved);
+  expect(await budgetApi.carryOver("2027-01", [{ id: 7, version: 2 }, { id: 8, version: 1 }])).toEqual(moved);
+  expect(sent()).toEqual({ call: "POST budgets/2027-01/carry-overs", key: null,
+    body: { items: [{ id: 7, expected_version: 2 }, { id: 8, expected_version: 1 }] } });
+});
+
 it("removes an item, which the API answers with no content", async () => {
   backend.mockResolvedValue(new Response(null, { status: 204 }));
   await expect(budgetApi.removeItem({ id: 7, version: 2 })).resolves.toBeUndefined();
@@ -135,7 +143,7 @@ it("passes on the API's refusal", async () => {
 it.each([
   "budget-settings/1", "budgets/january", "budgets/2027-1", "budgets/2027-01/accounts", "budgets/2027-01/accounts/x",
   "budgets/2027-01/items/7", "budgets/2027-01/other", "budget-items", "budget-items/7/other",
-  "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-links/x", "budget-links/5/other", "budget-templates/x", "budget-templates/3/other", "transactions/9/other", "transactions/9/budget-links/5",
+  "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-items/7/carry-over", "budgets/2027-01/carry-overs/7", "budget-links/x", "budget-links/5/other", "budget-templates/x", "budget-templates/3/other", "transactions/9/other", "transactions/9/budget-links/5",
 ])("does not let %s through", async (path) => {
   expect((await boundary(`/api/backend/${path}`)).status).toBe(404);
   expect(backend).not.toHaveBeenCalled();

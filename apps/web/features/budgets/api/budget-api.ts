@@ -47,6 +47,9 @@ export const budgetApi = {
   stopTemplate: async ({ id, version }: SavedItem) => {
     await request(`budget-templates/${id}?expected_version=${version}`, { method: "DELETE" });
   },
+  /** Moves unfinished items of an earlier month to the current one: all of them, or none. */
+  carryOver: (month: string, items: SavedItem[]) =>
+    data<SavedItem[]>(`budgets/${month}/carry-overs`, { method: "POST", json: { items: items.map(({ id, version }) => ({ id, expected_version: version })) } }),
   linkable: (itemId: number, offset: number) => request<LinkablePage>(`budget-items/${itemId}/linkable-transactions?limit=20&offset=${offset}`),
   addLink: (itemId: number, link: NewLink, key: string) => create<{ id: number }>(`budget-items/${itemId}/links`, link, key),
   /** Removing it twice also succeeds. */
