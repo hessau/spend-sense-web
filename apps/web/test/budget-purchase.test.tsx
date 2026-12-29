@@ -49,7 +49,7 @@ async function fill(price = "100") {
 it("asks about the purchase and shows each month with and without it", async () => {
   await fill();
   const first = screen.getByLabelText("First payment");
-  expect(within(first).getAllByRole("option").map(text)).toHaveLength(13);
+  expect(within(first).getAllByRole("option").map(text)).toHaveLength(25);
   await userEvent.selectOptions(first, "enero de 2027");
   const payments = screen.getByLabelText(/Monthly payments/);
   await userEvent.clear(payments);
