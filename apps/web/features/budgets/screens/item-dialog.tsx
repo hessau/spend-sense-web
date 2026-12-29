@@ -1,26 +1,40 @@
 import { useState } from "react";
-import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormHelperText, Stack, useMediaQuery, useTheme } from "@mui/material";
+import {
+  Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, Typography, useMediaQuery, useTheme,
+} from "@mui/material";
 import { DatePicker } from "@spendsense/financial-components";
 import { ErrorNotice, Field, Validation } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
 import { validAmount } from "../../../lib/finance";
-import type { BudgetItem, ItemFields, ItemType, MonthBudget } from "../api/models";
-import { lastDay } from "../logic/format";
+import type { ItemType, Schedule, TemplateFields } from "../api/models";
+import { lastDay, useBudgetFormat } from "../logic/format";
 import { lastCurrency } from "../logic/last-currency";
+import { draftOf, ScheduleFields, scheduleOf } from "./schedule-fields";
 
-/** One form for adding and editing. Mount it when it opens, so that it starts from the given values. */
-export function ItemDialog({ budget, month = budget.month, title, type: firstType, values, busy, locked = false, error, onSubmit, onClose }: {
-  budget: MonthBudget;
-  /** The original request can belong to a month that has ended. */
+type Fields = Omit<TemplateFields, keyof Schedule>;
+/** The date of one item, or on which days it repeats. */
+export type When = { date: string; schedule?: undefined } | { date?: undefined; schedule: Schedule };
+type Values = Fields & { currency_code?: string; expected_date?: string; schedule?: Schedule };
+
+/**
+ * One form for planning something once and for what repeats. Mount it when it opens, so that it starts
+ * from the given values.
+ */
+export function ItemDialog({ month, kind, title, type: firstType, values, currency: usual, busy, locked = false, error, onSubmit, onClose }: {
+  /** Of the date. The original request can belong to a month that has ended. */
   month?: string;
+  /** A new item can repeat. One that repeats already changes for its month or for good. What repeats has no date. */
+  kind: "new" | "once" | "repeating" | "template";
   title: string;
   type: ItemType;
-  values?: ItemFields | BudgetItem;
+  values?: Partial<Values>;
+  /** Suggested when the person has not used one yet. */
+  currency?: number;
   busy: boolean;
   /** The outcome of the original request is unknown, so only that one can be sent. */
   locked?: boolean;
   error: unknown;
-  onSubmit: (fields: ItemFields) => void;
+  onSubmit: (fields: Fields, when: When, fromNowOn: boolean) => void;
   onClose: () => void;
 }) {
   const { categories, currencies, userId } = useFinance();
@@ -29,28 +43,32 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
   const [name, setName] = useState(values?.name ?? "");
   const [category, setCategory] = useState<number | "">(values?.category_id ?? "");
   const [currency, setCurrency] = useState<number | "">(() => {
-    if (values) return values.currency_id;
-    const suggested = lastCurrency(userId) ?? (budget.figures.length === 1 ? budget.figures[0]!.currency_id : undefined);
+    if (values?.currency_id) return values.currency_id;
+    const suggested = lastCurrency(userId) ?? usual;
     return currencies.find(({ id }) => id === suggested)?.id ?? "";
   });
   const [amount, setAmount] = useState(values?.amount ?? "");
   const [date, setDate] = useState(values?.expected_date ?? "");
-  const [repeats, setRepeats] = useState(values?.repeats ?? false);
+  const [draft, setDraft] = useState(() => draftOf(values?.schedule));
+  const [fromNowOn, setFromNowOn] = useState(false);
+  const format = useBudgetFormat();
   const [problem, setProblem] = useState<unknown>();
   const decimals = currencies.find(({ id }) => id === currency)?.decimal_places ?? 2;
   const native = { select: { native: true }, inputLabel: { shrink: true } };
   const codes = currencies.map(({ id, code }) => ({ id, code }));
   // An item keeps a currency that is no longer offered.
-  if (values && "currency_code" in values && !codes.some(({ id }) => id === values.currency_id))
+  if (values?.currency_id && values.currency_code && !codes.some(({ id }) => id === values.currency_id))
     codes.push({ id: values.currency_id, code: values.currency_code });
+
+  const schedule = kind === "new" || kind === "template" ? scheduleOf(draft) : undefined;
 
   function submit() {
     const invalid = !validAmount(amount.trim(), decimals) ? `Enter an amount above zero with at most ${decimals} decimal places.`
-      : !date ? "Choose the expected date." : undefined;
+      : !schedule && !date ? "Choose the expected date." : undefined;
     setProblem(invalid && new Error(invalid));
     if (invalid) return;
-    onSubmit({ type, name: name.trim(), category_id: Number(category), currency_id: Number(currency), amount: amount.trim(),
-      expected_date: date, included: values?.included ?? true, repeats });
+    onSubmit({ type, name: name.trim(), category_id: Number(category), currency_id: Number(currency), amount: amount.trim() },
+      schedule ? { schedule } : { date }, fromNowOn);
   }
   return (
     <Dialog open fullWidth fullScreen={phone} aria-labelledby="item-title" onClose={() => { if (!busy && !locked) onClose(); }}>
@@ -79,14 +97,19 @@ export function ItemDialog({ budget, month = budget.month, title, type: firstTyp
               </Field>
               <Field label="Amount" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)}
                 helperText={`Up to ${decimals} decimal places`} />
-              <DatePicker label="Expected date" required value={date} onChange={setDate} disabled={busy || locked}
-                min={`${month}-01`} max={lastDay(month)} helperText="A day in this month" />
-              <div>
-                <FormControlLabel label="Repeats every month" control={
-                  <Checkbox name="repeats" checked={repeats} onChange={(event) => setRepeats(event.target.checked)}
-                    slotProps={{ input: { "aria-describedby": "repeats-help" } }} />} />
-                <FormHelperText id="repeats-help">Each new month starts with a copy. To skip one month, exclude its copy.</FormHelperText>
-              </div>
+              {kind === "new" || kind === "template" ? <ScheduleFields value={draft} onChange={setDraft} required={kind === "template"} /> : null}
+              {month && !schedule ? <DatePicker label="Expected date" required value={date} onChange={setDate} disabled={busy || locked}
+                min={`${month}-01`} max={lastDay(month)} helperText="A day in this month" /> : null}
+              {kind === "repeating" && month ? (
+                <FormControl component="fieldset" sx={{ minWidth: 0 }}>
+                  <FormLabel component="legend">This change is for</FormLabel>
+                  <RadioGroup value={fromNowOn} onChange={(event) => setFromNowOn(event.target.value === "true")}>
+                    <FormControlLabel value={false} control={<Radio />} label={`Only ${format.month(month)}`} />
+                    <FormControlLabel value control={<Radio />} label="From now on" />
+                  </RadioGroup>
+                </FormControl>
+              ) : null}
+              {kind === "template" ? <Typography color="text.secondary">It counts from the next month you start. What is already planned stays as it is.</Typography> : null}
             </Stack>
           </Validation>
         </DialogContent>

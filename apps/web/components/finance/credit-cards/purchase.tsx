@@ -23,13 +23,19 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
   const router = useRouter();
   const currency = account.currencies.find((c) => c.status === "active") || account.currencies[0];
   const planned = transaction ? undefined : plannedItem(params, categories);
-  const [amount, setAmount] = useState(transaction?.amount || planned?.amount || "");
-  const [date, setDate] = useState(localDateTime(transaction?.transaction_date));
+  const [amount, setAmount] = useState(transaction?.amount || params.get("amount") || "");
+  // Asked for from a planned purchase. Today keeps the current time.
+  const [date, setDate] = useState(() => {
+    const now = localDateTime(transaction?.transaction_date);
+    const asked = transaction ? null : params.get("date");
+    return asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked !== now.slice(0, 10) ? `${asked}T12:00` : now;
+  });
   const [description, setDescription] = useState(transaction?.description || planned?.name || "");
   const [notes, setNotes] = useState(transaction?.notes || "");
   const [category, setCategory] = useState(transaction?.category_id || planned?.category_id || "");
-  const [financed, setFinanced] = useState(false);
-  const [count, setCount] = useState("");
+  const installments = transaction ? 0 : Number(params.get("installments"));
+  const [financed, setFinanced] = useState(installments > 1);
+  const [count, setCount] = useState(installments > 1 ? String(installments) : "");
   const [firstDate, setFirstDate] = useState("");
   const [confirmation, setConfirmation] = useState<string>();
   const [result, setResult] = useState<CardTransaction>();

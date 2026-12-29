@@ -1,7 +1,7 @@
 # Purchase planning
 
-**Status:** Built; waiting for the owner's audit and merge
-**Updated:** December 28, 2026
+**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
+**Updated:** December 29, 2026
 
 ## Purpose
 
@@ -11,11 +11,14 @@ Before buying something large, a person sees what it would do to each month. Thi
 
 **Included**
 
-- `/budgets/purchase`: a form with the price, the currency, the first month and the number of monthly payments, and below it the answer and each month with and without the purchase
+- `/budgets/purchase`: a form with the price, the currency, how it is paid and the number of monthly payments, and below it the answer and each month with and without the purchase
+- With cash or a debit card, the form asks for the first month. With a credit card it asks for the purchase date, and the API finds the months from the card's dates
+- A warning when the purchase passes the card's credit limit
+- After deciding: a button that opens the form to add the expense or to record the card purchase, already filled in
 
 **Not included**
 
-- Saving a purchase, choosing a card, interest, credit limits, comparing two options side by side, and adding the purchase to the plan from here
+- Saving a purchase, interest, and comparing two options side by side
 
 ## Steps
 
@@ -27,6 +30,8 @@ Each step is its own PR, built on slice 5's. The API's PRs merge and deploy firs
 ## How we know it works
 
 - The answer is about the worst month, and says when the problem exists without the purchase too.
+- A card purchase shows the card beside each payment, in the months when its bills are due.
+- The button for cash appears only for one payment in this month, because only this month's plan can change.
 - Changing anything in the form removes the old answer, so it never stands next to other values.
 - A price that is not above zero, or has too many decimals, is not sent.
 - `./scripts/verify` passes at each step.
@@ -46,6 +51,8 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
+| 2026-12-29 | "How will you pay?" offers cash or a debit card, and each credit card | The owner's choice in the audit: with a card it is clear where the debt is. Interest stays out | Only a first month and a number of payments |
+| 2026-12-29 | A button opens the right form, filled in | The owner's choice in the audit. A card purchase must be recorded on the card, not as a planned expense, or it would count twice | A sentence that always said to add an expense |
 | 2026-12-28 | D6: nothing is saved | The page answers a question. The alternative was a saved list of wishes or goals | - |
 | 2026-12-28 | D17: a price, a first month and a number of payments | They describe any way of paying. The alternative was to choose a card | - |
 | 2026-12-28 | D20: the answer is that of the worst month | One bad month is what the person must know. The alternative was the state after the last payment | - |

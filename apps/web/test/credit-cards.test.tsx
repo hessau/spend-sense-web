@@ -12,7 +12,7 @@ import { summaryFixture, planFixture, scheduleFixture, statementFixture, fixture
 import { billingDate } from "../lib/credit-cards/dates";
 import { ApiError } from "../lib/api/client";
 import { cardApi } from "../lib/credit-cards/api";
-import { recordHref } from "../lib/planned-item";
+import { cardPurchaseHref, recordHref } from "../lib/planned-item";
 import { operationStorageKey } from "../lib/financial-operations";
 import { CardPaymentScreen } from "../components/finance/credit-cards/payment";
 import { CardSetupForm } from "../components/finance/credit-cards/settings";
@@ -300,6 +300,23 @@ describe("card purchase warnings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
     await waitFor(() => expect(mocks.data).toHaveBeenCalled());
     expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ budget_item_id: 5, amount: "900", category_id: 2, description: "Laptop" });
+  });
+
+  it("starts filled in for a purchase planned in the budget", async () => {
+    const asked = (installments: number) => new URLSearchParams(cardPurchaseHref(
+      { account_id: 10, purchase_date: "2027-02-10", amount: "1200", installments }).split("?")[1]);
+    mocks.params = asked(6);
+    purchase();
+    expect(screen.getByLabelText(/Full purchase amount/)).toHaveValue("1200");
+    expect(screen.getByLabelText(/Purchase date/)).toHaveValue("2027-02-10T12:00");
+    expect(screen.getByLabelText("Purchase financing")).toHaveValue("installments");
+    expect(screen.getByLabelText(/Installment count/)).toHaveValue(6);
+    // It is not linked to anything, because the card's bill already counts it.
+    expect(screen.queryByText(/in your budget/)).not.toBeInTheDocument();
+    cleanup();
+    mocks.params = asked(1);
+    purchase();
+    expect(screen.getByLabelText("Purchase financing")).toHaveValue("regular");
   });
 
   it("sends the exact regular-preview contract without unsupported fields", async () => {

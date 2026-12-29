@@ -23,10 +23,22 @@ export type ItemFields = {
   expected_date: string;
   /** An item that is not included stays listed but counts in no figure. */
   included: boolean;
-  /** Each new month starts with a copy of it. */
-  repeats: boolean;
 };
 export type SavedItem = { id: number; version: number };
+
+/** On which days something repeats. A shorter month uses its last day. */
+export type Schedule = {
+  /** Twice a month adds two items to each month. */
+  every: "month" | "half_month" | "year";
+  day: number;
+  /** Only for twice a month. */
+  second_day: number | null;
+  /** Only for every year: 12 is December. */
+  month: number | null;
+};
+/** What repeats. Each month that starts gets its items. */
+export type TemplateFields = Pick<ItemFields, "type" | "name" | "category_id" | "currency_id" | "amount"> & Schedule;
+export type Template = SavedItem & TemplateFields;
 
 type InCurrency = { currency_id: number; currency_code: string };
 
@@ -65,13 +77,25 @@ export type OutlookMonth = {
     health: Health;
   })[];
 };
-export type Purchase = { currency_id: number; amount: string; first_month: string; payments: number };
+export type Purchase = { currency_id: number; amount: string; payments: number } & (
+  /** Cash or a debit card. */
+  | { first_month: string }
+  /** A credit card. Its dates decide the months of the payments. */
+  | { card: { account_id: number; purchase_date: string } }
+);
 /** The API's limits, for a form that offers only what it accepts. A test compares them with its contract. */
 export const purchaseLimits = { payments: 24, monthsAhead: 12 } as const;
 export type PurchasePreview = InCurrency & Gaps & {
   /** That of the worst month. */
   health: Health;
   health_without: Health;
+  /** Null when it is not paid with a credit card. */
+  card: {
+    account_id: number;
+    name: string;
+    /** "0" when it fits. Null when the card has no limit saved. */
+    over_limit_amount: string | null;
+  } | null;
   months: { month: string; payment: string; money_left_without: string; money_left_with: string; health: Health }[];
 };
 export type MonthResults = {
@@ -80,8 +104,9 @@ export type MonthResults = {
   items: (InCurrency & Pick<ItemFields, "type" | "name" | "category_id" | "expected_date" | "included"> & {
     id: number;
     status: ItemStatus;
-    /** Only this month's part of an item that was carried over. */
+    /** For an item that was carried over to this month, what was still left then. */
     planned_amount: string;
+    /** Payments count in the month of their own date. */
     linked_amount: string;
     carried_over: boolean;
   })[];
@@ -121,6 +146,7 @@ export type BudgetItem = SavedItem & ItemFields & InCurrency & {
   /** Never below zero. */
   unpaid_amount: string;
   links: ItemLink[];
+  repeats: (Schedule & { template_id: number }) | null;
 };
 
 export type RepeatingItem = InCurrency & Pick<ItemFields, "type" | "name" | "amount" | "expected_date">;
@@ -148,6 +174,8 @@ export type TransactionLinks = {
     month: string;
     amount: string;
   }[];
+  /** The items that more of it can be linked to, as the API decides. A late one is of an earlier month. */
+  linkable_items: { id: number; name: string; month: string; expected_date: string }[];
 };
 
 export type MonthBudget = {

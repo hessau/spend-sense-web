@@ -6,14 +6,21 @@ import type { PurchasePreview } from "../features/budgets/api/models";
 import { PurchaseScreen } from "../features/budgets/screens/purchase-screen";
 import { ApiError } from "../lib/api/client";
 
-const mocks = vi.hoisted(() => ({ data: vi.fn() }));
+const mocks = vi.hoisted(() => ({ data: vi.fn(), cardsEnabled: true }));
 vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: vi.fn() }));
 vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
-  userId: 1, currencies: [{ id: 1, code: "MXN", decimal_places: 2 }, { id: 2, code: "USD", decimal_places: 2 }],
+  userId: 1, cardsEnabled: mocks.cardsEnabled,
+  accounts: [
+    { id: 3, name: "Visa", category: "credit", status: "active", currencies: [{ currency_id: 1, status: "active" }] },
+    { id: 4, name: "Dollars", category: "credit", status: "active", currencies: [{ currency_id: 2, status: "active" }] },
+    { id: 5, name: "Closed", category: "credit", status: "closed", currencies: [{ currency_id: 1, status: "active" }] },
+    { id: 6, name: "Wallet", category: "transactional", status: "active", currencies: [{ currency_id: 1, status: "active" }] },
+  ],
+  currencies: [{ id: 1, code: "MXN", decimal_places: 2 }, { id: 2, code: "USD", decimal_places: 2 }],
 }) }));
 
 // The API's answer. The amounts do not add up on purpose: the page must show them as they are.
-const answer: PurchasePreview = { currency_id: 1, currency_code: "MXN", health: "needs_reserve", health_without: "covered", closing_pending: false, roles_missing: false, months: [
+const answer: PurchasePreview = { currency_id: 1, currency_code: "MXN", health: "needs_reserve", health_without: "covered", card: null, closing_pending: false, roles_missing: false, months: [
   { month: "2026-12", payment: "0", money_left_without: "3000", money_left_with: "3001", health: "covered" },
   { month: "2027-01", payment: "33.34", money_left_without: "10", money_left_with: "-20.5", health: "needs_reserve" },
 ] };
@@ -22,6 +29,7 @@ let currentMonth: string | null;
 
 beforeEach(() => {
   currentMonth = "2026-12";
+  mocks.cardsEnabled = true;
   preview.mockReset().mockResolvedValue(answer);
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown }) =>
     path === "budget-purchase-preview" ? preview(options?.json)
@@ -112,4 +120,57 @@ it("asks to set up the budget first", async () => {
   render(<SpendSenseProvider locale="es-MX" currency="MXN"><PurchaseScreen /></SpendSenseProvider>);
   expect(await screen.findByText(/Set up your budget first/)).toBeInTheDocument();
   expect(screen.queryByLabelText(/Price/)).not.toBeInTheDocument();
+});
+
+const pay = () => screen.getByLabelText("How will you pay?");
+
+it("asks a card for its own months, and shows it beside each payment", async () => {
+  preview.mockResolvedValue({ ...answer, card: { account_id: 3, name: "Visa", over_limit_amount: "0" } });
+  await fill();
+  // Only active cards that have the chosen currency.
+  expect(within(pay()).getAllByRole("option").map(text)).toEqual(["Cash or debit card", "Visa"]);
+  await userEvent.selectOptions(pay(), "Visa");
+  expect(screen.queryByLabelText("First payment")).not.toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText(/Monthly payments/));
+  await userEvent.type(screen.getByLabelText(/Monthly payments/), "3");
+  await check();
+  const months = within(await screen.findByRole("region", { name: "Money left each month" }));
+  expect(months.getAllByText("Payment with Visa")).toHaveLength(2);
+  const { card, ...rest } = preview.mock.calls[0]![0];
+  expect(rest).toEqual({ currency_id: 1, amount: "100", payments: 3 });
+  expect(card).toEqual({ account_id: 3, purchase_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  expect(screen.queryByText(/credit limit/)).not.toBeInTheDocument();
+  expect(screen.getByText(/record the purchase on the card when you buy it/)).toBeInTheDocument();
+  const href = screen.getByRole("link", { name: "Record the purchase" }).getAttribute("href")!;
+  expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({
+    type: "expense", account_id: "3", amount: "100", date: card.purchase_date, installments: "3", returnTo: "/budgets" });
+});
+
+it("warns when the card's limit is passed, and offers no form while card pages are off", async () => {
+  mocks.cardsEnabled = false;
+  preview.mockResolvedValue({ ...answer, card: { account_id: 3, name: "Visa", over_limit_amount: "250.5" } });
+  await fill();
+  await userEvent.selectOptions(pay(), "Visa");
+  await check();
+  expect(text(await screen.findByText(/pass its credit limit/))).toBe("With what you owe on Visa today, this would pass its credit limit by MXN 250.50.");
+  expect(screen.queryByRole("link", { name: "Record the purchase" })).not.toBeInTheDocument();
+});
+
+it("goes back to cash when the currency changes to one the card does not have", async () => {
+  await fill();
+  await userEvent.selectOptions(pay(), "Visa");
+  await userEvent.selectOptions(screen.getByLabelText(/Currency/), "USD");
+  expect(pay()).toHaveDisplayValue("Cash or debit card");
+  expect(screen.getByLabelText("First payment")).toBeInTheDocument();
+});
+
+it("opens the expense form only for one payment in this month", async () => {
+  await fill();
+  await check();
+  const link = await screen.findByRole("link", { name: "Add it to this month" });
+  expect(link).toHaveAttribute("href", "/budgets?add=expense&amount=100&currency_id=1");
+  await userEvent.selectOptions(screen.getByLabelText("First payment"), "enero de 2027");
+  await check();
+  expect(await screen.findByText(/once its month has started/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Add it to this month" })).not.toBeInTheDocument();
 });
