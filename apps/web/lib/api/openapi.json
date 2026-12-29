@@ -7849,9 +7849,17 @@
             "type": "object",
             "required": [
               "unlinked_amount",
-              "links"
+              "links",
+              "linkable_items"
             ],
             "properties": {
+              "linkable_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LinkableItemResponse"
+                },
+                "description": "The planned items that unlinked_amount can be linked to."
+              },
               "links": {
                 "type": "array",
                 "items": {
@@ -8605,6 +8613,31 @@
           "scheduled_billing_date": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "LinkableItemResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "month",
+          "expected_date"
+        ],
+        "properties": {
+          "expected_date": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "month": {
+            "type": "string",
+            "example": "2027-01"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -9804,9 +9837,17 @@
         "type": "object",
         "required": [
           "unlinked_amount",
-          "links"
+          "links",
+          "linkable_items"
         ],
         "properties": {
+          "linkable_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkableItemResponse"
+            },
+            "description": "The planned items that unlinked_amount can be linked to."
+          },
           "links": {
             "type": "array",
             "items": {
