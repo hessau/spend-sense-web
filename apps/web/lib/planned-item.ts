@@ -2,12 +2,13 @@ import type { Category } from "./api/models";
 
 export type PlannedItem = { id: number; name: string; type: "income" | "expense"; amount: string; currency_id: number; category_id: number };
 
-/** The page that records a transaction for a planned budget item, already filled in. */
-export function recordHref(item: PlannedItem) {
+/** The page that records a transaction for a planned budget item, already filled in. It suggests an account marked Available. */
+export function recordHref(item: PlannedItem, accounts: { account_id: number; role: string | null }[] = []) {
   const { id, name, ...fields } = item;
   return `/transactions/new?${new URLSearchParams({
     budget_item_id: String(id), description: name, type: fields.type, amount: fields.amount,
-    currency_id: String(fields.currency_id), category_id: String(fields.category_id), returnTo: "/budgets",
+    currency_id: String(fields.currency_id), category_id: String(fields.category_id),
+    accounts: accounts.filter(({ role }) => role === "available").map(({ account_id }) => account_id).join(), returnTo: "/budgets",
   })}`;
 }
 
@@ -23,5 +24,6 @@ export function plannedItem(params: Pick<URLSearchParams, "get">, categories: Ca
     amount: params.get("amount") || "",
     currency_id: Number(params.get("currency_id")) || 0,
     category_id: category?.id,
+    accounts: (params.get("accounts") || "").split(",").map(Number),
   };
 }
