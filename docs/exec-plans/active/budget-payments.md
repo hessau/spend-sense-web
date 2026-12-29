@@ -57,6 +57,7 @@ None yet.
 | 2026-12-28 | Recording from an item opens the normal transaction form, filled in through its address | It already handles accounts, card purchases, installments and lost answers. A form inside the budget page would repeat all of that | - |
 | 2026-12-28 | Linking suggests all that is left of the transaction | The API gives that amount. Suggesting the smaller of it and what the item needs would make the page calculate | - |
 | 2026-12-28 | Unlinking asks nothing first | Linking again undoes it, and no balance changes | - |
+| 2026-12-28 | The server boundary passes exactly the four new link addresses, and nothing near them | The pages need these and no others. The alternative was a wider pattern | - |
 | 2026-12-29 | The API lists the items that fit a transaction, and the page shows that list | The owner wants the rule in one place | The page choosing from the month's items by type and currency |
 | 2026-12-29 | Unlinking asks first, everywhere | The owner's choice in the audit: the link and its amount are lost | Unlinking at once |
 | 2026-12-29 | Recording starts with an account marked Available that fits | The owner's choice in the audit: payments leave from that money | The first account that fits |
