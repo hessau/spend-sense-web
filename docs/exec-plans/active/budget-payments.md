@@ -13,6 +13,8 @@ A person can say which transactions pay for each planned item, so money is no lo
 
 - On the budget page: each item's status, what is left, and its transactions
 - From an item: record a new transaction for it, or link one that exists, in part or in full
+- Each item's projected amount next to the real one
+- A box that marks a payment lower than planned as the final one
 - On a transaction's page: see its links, add one, or remove one
 - The Budget entry in the menu
 
@@ -29,12 +31,14 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 3. **Record:** open the transaction form from an item, filled in, and save both together. It starts with an account marked Available that fits.
 4. **Transaction page:** see, add and remove links.
 5. **Browser test and menu entry.**
+6. **Projected, real and final payment.** Added after the audit, on top of the other slices.
 
 ## How we know it works
 
 - A planned 1,200 expense, recorded from the budget page, shows as paid, and the projected money left does not change.
 - Linking half of a transaction shows the item as partially paid, with what is left.
 - A link or a recorded payment whose answer is lost can be retried, and is saved once.
+- Water planned at 500 and paid with 450 as the final payment is paid, shows both amounts, and nothing is left.
 - Removing the link makes the item unpaid again. The transaction stays.
 - `./scripts/verify` passes at each step, and `./scripts/verify-full` at the end.
 
@@ -45,6 +49,7 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 - [x] Step 3 (December 28, 2026)
 - [x] Step 4 (December 28, 2026)
 - [x] Step 5 (December 28, 2026)
+- [x] Step 6 (December 29, 2026)
 
 ## Surprises & Discoveries
 
@@ -55,6 +60,9 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
+| 2026-12-29 | "Projected" and "Real" on every item, and a box for the final payment, not ticked at first | The owner wants both amounts, and a lower payment is not always the last one | "Paid" and "left" only |
+| 2026-12-29 | December 29, D24, after the audit: the card purchase form has the box too, when the amount is lower than what is left | The owner's choice. Cards are often used for less than planned, and unlinking and linking again is too much work | The row below |
+| 2026-12-29 | On a transaction's page the box is always there; the card purchase form has none | That page does not know what is left of an item. A card purchase links the whole amount by itself. To make it the final one, unlink it and link it again with the box | - |
 | 2026-12-28 | Recording from an item opens the normal transaction form, filled in through its address | It already handles accounts, card purchases, installments and lost answers. A form inside the budget page would repeat all of that | - |
 | 2026-12-28 | Linking suggests all that is left of the transaction | The API gives that amount. Suggesting the smaller of it and what the item needs would make the page calculate | - |
 | 2026-12-28 | Unlinking asks nothing first | Linking again undoes it, and no balance changes | - |

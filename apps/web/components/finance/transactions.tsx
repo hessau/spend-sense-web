@@ -32,6 +32,7 @@ import type {
 } from "../../lib/api/models";
 import {
   dateQuery,
+  isLower,
   localDateTime,
   LogicalSubmission,
   money,
@@ -40,6 +41,7 @@ import {
   safeReturn,
 } from "../../lib/finance";
 import { plannedItem } from "../../lib/planned-item";
+import { FinalPayment } from "./final-payment";
 import { PlannedNotice } from "./planned-notice";
 import { useFinance } from "./workspace";
 import {
@@ -277,7 +279,7 @@ export function TransactionsScreen() {
     </Stack>
   );
 }
-type Draft = { budget_item_id?: number } & Pick<
+type Draft = { budget_item_id?: number; final_payment?: true } & Pick<
   TransactionResponse,
   | "account_id"
   | "currency_id"
@@ -358,6 +360,9 @@ export function TransactionForm({
     initial?.adjustment_direction || "increase",
   );
   const [amount, setAmount] = useState(initial?.amount || planned?.amount || "");
+  const [final, setFinal] = useState(recovered?.payload.final_payment ?? false);
+  // What was left to pay when the form opened. A request sent before no longer says it, so its own answer stays.
+  const lower = planned ? isLower(amount, planned.amount) : !!recovered?.payload.final_payment;
   const [error, setError] = useState<unknown>(
     recovered
       ? new Error(
@@ -451,6 +456,7 @@ export function TransactionForm({
                         ? { adjustment_direction: null }
                         : {}),
                     ...(budgetItem ? { budget_item_id: budgetItem } : {}),
+                    ...(lower && final ? { final_payment: true } : {}),
                   };
             original.current = input;
             lock.current = true;
@@ -570,6 +576,7 @@ export function TransactionForm({
                     : "Select a currency"
                 }
               />
+              {lower ? <FinalPayment income={type === "income"} checked={final} onChange={setFinal} /> : null}
               {type === "adjustment" ? (
                 <>
                   <Select

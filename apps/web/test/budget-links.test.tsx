@@ -18,7 +18,7 @@ const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", cat
   amount: "8000", expected_date: "2027-01-15", included: true, repeats: null, status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000", links: [] };
 // The API's answers, which the page must show as they are.
 const partly: BudgetItem = { ...rent, status: "partially_paid", linked_amount: "5000", on_card_amount: "700", unpaid_amount: "3111",
-  links: [{ id: 5, transaction_id: 9, description: "Landlord", transaction_date: "2027-01-10T18:00:00Z", amount: "5000", on_card: true }] };
+  links: [{ id: 5, transaction_id: 9, description: "Landlord", transaction_date: "2027-01-10T18:00:00Z", amount: "5000", on_card: true, final_payment: false }] };
 const row = (id: number, description: string): LinkableTransaction =>
   ({ id, description, account_name: "Wallet", transaction_date: "2027-01-10T18:00:00Z", amount: "6000", unlinked_amount: "5000.5" });
 const account = (account_id: number, role: "available" | "reserve") => ({ account_id, role, name: `Account ${account_id}`, balances: [] });
@@ -61,24 +61,24 @@ it("shows the API's status and amounts, and the transactions behind them", async
   items = [partly];
   show();
   expect(await screen.findByText("Partly paid")).toBeInTheDocument();
-  expect(screen.getByText(/MXN.5,000\.00 linked · MXN.3,111\.00 left/)).toBeInTheDocument();
+  expect(screen.getByText(/Projected MXN.8,000\.00 · Real MXN.5,000\.00 · MXN.3,111\.00 left/)).toBeInTheDocument();
   expect(screen.getByText(/MXN.700\.00 of it was bought with a card/)).toBeInTheDocument();
   const list = within(screen.getByRole("list", { name: "Transactions for Rent" }));
   expect(list.getByRole("link", { name: "Landlord" })).toHaveAttribute("href", "/transactions/9?returnTo=/budgets");
 });
 
-it("says paid when no card is involved", async () => {
-  items = [{ ...partly, on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false }] }];
+it("says nothing of a card when none is involved", async () => {
+  items = [{ ...partly, on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false, final_payment: false }] }];
   show();
-  expect(await screen.findByText(/MXN.5,000\.00 paid · MXN.3,111\.00 left/)).toBeInTheDocument();
+  expect(await screen.findByText(/Real MXN.5,000\.00 · MXN.3,111\.00 left/)).toBeInTheDocument();
   expect(screen.queryByText(/bought with a card/)).not.toBeInTheDocument();
 });
 
 it("speaks of received money for income", async () => {
-  items = [{ ...partly, type: "income", status: "paid", unpaid_amount: "0", on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false }] }];
+  items = [{ ...partly, type: "income", status: "paid", unpaid_amount: "0", on_card_amount: "0", links: [{ ...partly.links[0]!, on_card: false, final_payment: false }] }];
   show();
   expect(await screen.findByText("Received")).toBeInTheDocument();
-  expect(screen.getByText(/received · MXN.0\.00 left/)).toBeInTheDocument();
+  expect(screen.getByText(/Real MXN.5,000\.00 · MXN.0\.00 left/)).toBeInTheDocument();
 });
 
 it("opens the transaction form with what is left to pay", async () => {
@@ -106,6 +106,31 @@ it("links part of a transaction, starting from all that is left of it", async ()
   expect(link.mock.calls).toEqual([[{ transaction_id: 9, amount: "5000" }, expect.any(String)]]);
   expect(await screen.findByText("Partly paid")).toBeInTheDocument();
   expect(sessionStorage).toHaveLength(0);
+});
+
+it("asks whether a lower payment is the final one, and marks it", async () => {
+  link.mockImplementation(async () => {
+    items = [{ ...partly, status: "paid", unpaid_amount: "0", links: [{ ...partly.links[0]!, final_payment: true }] }];
+    return { id: 5 };
+  });
+  show();
+  // Before any payment, both amounts are already there.
+  expect(await screen.findByText(/Projected MXN.8,000\.00 · Real MXN.0\.00 · MXN.8,000\.00 left/)).toBeInTheDocument();
+  await choose(/Landlord/);
+  const box = () => screen.getByRole("checkbox", { name: "This is the final payment" });
+  expect(box()).not.toBeChecked();
+  await userEvent.click(box());
+  // With all that is left, there is nothing to ask, and an old answer is not sent.
+  await userEvent.clear(amount());
+  await userEvent.type(amount(), "8000");
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  await userEvent.clear(amount());
+  await userEvent.type(amount(), "7999.99");
+  expect(box()).toBeChecked();
+  await press("Link");
+  await closed();
+  expect(link.mock.calls).toEqual([[{ transaction_id: 9, amount: "7999.99", final_payment: true }, expect.any(String)]]);
+  expect(await screen.findByText(/· Final payment/)).toBeInTheDocument();
 });
 
 it("loads older transactions, and a failed page can be tried again", async () => {

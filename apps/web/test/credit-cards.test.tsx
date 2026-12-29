@@ -300,6 +300,31 @@ describe("card purchase warnings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
     await waitFor(() => expect(mocks.data).toHaveBeenCalled());
     expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ budget_item_id: 5, amount: "900", category_id: 2, description: "Laptop" });
+    expect(mocks.data.mock.calls[0]![1].json).not.toHaveProperty("final_payment");
+  });
+
+  it("can be the final payment of a planned item when it is lower than planned", async () => {
+    mocks.params = planned({ amount: "900" });
+    mocks.data.mockRejectedValueOnce(new ApiError(0, { code: "network_error" }));
+    purchase();
+    const box = () => screen.queryByRole("checkbox", { name: "This is the final payment" });
+    const price = screen.getByLabelText(/Full purchase amount/);
+    expect(box()).not.toBeInTheDocument();
+    fireEvent.change(price, { target: { value: "850" } });
+    expect(box()).not.toBeChecked();
+    await userEvent.click(box()!);
+    // Back at the whole plan there is nothing left to give up.
+    fireEvent.change(price, { target: { value: "900" } });
+    expect(box()).not.toBeInTheDocument();
+    fireEvent.change(price, { target: { value: "850" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save purchase" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record anyway" }));
+    expect(await screen.findByText(/Original purchase: .* · 850 MXN · Final payment\./)).toBeInTheDocument();
+    expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ amount: "850", final_payment: true });
+    await userEvent.click(await screen.findByRole("button", { name: "Retry original operation" }));
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(mocks.data.mock.calls[1]![1].json).toEqual(mocks.data.mock.calls[0]![1].json);
   });
 
   it("starts filled in for a purchase planned in the budget", async () => {

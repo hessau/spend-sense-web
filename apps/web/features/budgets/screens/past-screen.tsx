@@ -70,8 +70,8 @@ function Results({ results: { totals, items } }: { results: MonthResults }) {
                 {item.included ? null : <Chip size="small" label="Excluded" />}
               </Stack>
               <Amounts rows={[
-                ["Planned", format.amount(item.planned_amount, item)],
-                [item.type === "income" ? "Received" : "Paid", format.amount(item.linked_amount, item)],
+                ["Projected", format.amount(item.planned_amount, item)],
+                ["Real", format.amount(item.linked_amount, item)],
               ]} />
             </Stack>
           ))}

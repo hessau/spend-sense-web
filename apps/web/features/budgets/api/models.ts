@@ -136,6 +136,8 @@ export type ItemLink = {
   amount: string;
   /** Bought with a credit card, so the card's bill asks for this money. */
   on_card: boolean;
+  /** Nothing more follows: the item is paid, also when this is less than planned. */
+  final_payment: boolean;
 };
 export type BudgetItem = SavedItem & ItemFields & InCurrency & {
   status: ItemStatus;
@@ -151,7 +153,7 @@ export type BudgetItem = SavedItem & ItemFields & InCurrency & {
 
 export type RepeatingItem = InCurrency & Pick<ItemFields, "type" | "name" | "amount" | "expected_date">;
 
-export type NewLink = { transaction_id: number; amount: string };
+export type NewLink = { transaction_id: number; amount: string; final_payment?: true };
 export type LinkableTransaction = {
   id: number;
   account_name: string;

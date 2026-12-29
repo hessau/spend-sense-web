@@ -254,6 +254,45 @@ describe("a new transaction for a planned item", () => {
     }
   });
 
+  it("sends that a lower payment is the final one, also when it is retried", async () => {
+    mocks.params = planned();
+    mocks.data.mockRejectedValueOnce(lost()).mockResolvedValueOnce({ id: 8 });
+    const first = show(<TransactionForm />);
+    const box = () => screen.getByRole("checkbox", { name: "This is the final payment" });
+    // All that is left needs no question.
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText(/^Amount/));
+    await userEvent.type(screen.getByLabelText(/^Amount/), "2900");
+    expect(box()).not.toBeChecked();
+    await userEvent.click(box());
+    await click("Save transaction");
+    await screen.findByRole("button", { name: "Retry original request" });
+    first.unmount();
+    show(<TransactionForm />);
+    expect(box()).toBeChecked();
+    await click("Retry original request");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2));
+    expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ budget_item_id: 5, amount: "2900", final_payment: true });
+    expect(mocks.data.mock.calls[1]).toEqual(mocks.data.mock.calls[0]);
+  });
+
+  it("keeps the final payment when the retried request is refused and corrected", async () => {
+    mocks.params = planned();
+    mocks.data.mockRejectedValueOnce(lost()).mockRejectedValueOnce(new ApiError(422, { code: "validation_error" })).mockResolvedValueOnce({ id: 8 });
+    const first = show(<TransactionForm />);
+    await userEvent.clear(screen.getByLabelText(/^Amount/));
+    await userEvent.type(screen.getByLabelText(/^Amount/), "2900");
+    await userEvent.click(screen.getByRole("checkbox", { name: "This is the final payment" }));
+    await click("Save transaction");
+    await screen.findByRole("button", { name: "Retry original request" });
+    first.unmount();
+    show(<TransactionForm />);
+    await click("Retry original request");
+    await click("Save transaction");
+    await waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(3));
+    expect(mocks.data.mock.calls[2]![1].json).toMatchObject({ budget_item_id: 5, amount: "2900", final_payment: true });
+  });
+
   it("keeps the type, and the currency when the account has it", async () => {
     mocks.params = planned();
     show(<TransactionForm />);

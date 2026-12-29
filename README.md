@@ -47,7 +47,7 @@ The login page explains missing configuration. Finance routes require a session.
 - `/accounts`, `/accounts/new`, `/accounts/:id`, `/accounts/:id/edit`: filters, metadata, balances, recent history, account status changes, currency addition/reactivation/deactivation and primary-currency changes.
 - `/categories`: personal category create/edit/lifecycle controls and immutable system categories.
 - `/transactions`, `/transactions/new`, `/transactions/:id`: combined filters, pagination, details, income/expense/adjustment forms and confirmed deletion. Transfer movements resolve to their whole transfer for details and mutations.
-- `/budgets`: this month's budget. Set up once, then start each month; before that, its figures are a forecast. Each item can be paid from here: record a transaction for it, or link one that exists. The page of a transaction shows its links too.
+- `/budgets`: this month's budget. Set up once, then start each month; before that, its figures are a forecast. Each item shows its projected and real amounts, and can be paid from here: record a transaction for it, or link one that exists. The page of a transaction shows its links too.
 - `/budgets/repeating`: what each new month starts with: every month, twice a month or every year. Changes count from the next month that is started.
 - `/budgets/outlook`: what each of the next six months should leave, from repeating items and known card payments. Read only.
 - `/budgets/past`: what an earlier month planned, and what was paid or received. Read only.
