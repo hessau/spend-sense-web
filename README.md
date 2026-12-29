@@ -51,7 +51,7 @@ The login page explains missing configuration. Finance routes require a session.
 - `/budgets/repeating`: what each new month starts with: every month, twice a month or every year. Changes count from the next month that is started.
 - `/budgets/outlook`: what each of the next six months should leave, from repeating items and known card payments. Read only.
 - `/budgets/past`: what an earlier month planned, and what was paid or received. Read only.
-- `/budgets/purchase`: what a purchase would do to each month, from its price, first month and number of payments. Nothing is saved.
+- `/budgets/purchase`: what a purchase would do to each month, paid with money or with a credit card. Nothing is saved; a button opens the form that records it.
 - `/transfers/new`: same/cross-currency transfer review, exact amounts and rate, duplicate-submit protection and unknown-outcome recovery.
 - `/settings`: read-only completed profile.
 
