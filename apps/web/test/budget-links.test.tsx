@@ -175,6 +175,14 @@ it("unlinks a transaction and keeps the focus on the page", async () => {
 
 const late: BudgetItem = { ...partly, id: 4, version: 3, expected_date: "2026-12-05" };
 
+it("tells apart two unfinished items of the same name", async () => {
+  unfinished = [late, { ...late, id: 15, expected_date: "2026-12-31" }];
+  show();
+  expect(await screen.findByRole("checkbox", { name: /^Choose Rent \(.*31.*\) \(diciembre de 2026\)$/ })).toBeInTheDocument();
+  const names = screen.getAllByRole("checkbox").map((box) => box.getAttribute("aria-label")).filter(Boolean);
+  expect(new Set(names).size).toBe(2);
+});
+
 it("carries over what the last month left, apart from this month's item of the same name", async () => {
   unfinished = [late];
   carry.mockImplementation(async () => { items = [rent, { ...late, expected_date: "2027-01-10" }]; unfinished = []; });
