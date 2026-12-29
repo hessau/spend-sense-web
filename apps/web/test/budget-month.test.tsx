@@ -19,7 +19,7 @@ const patch = vi.fn();
 beforeEach(() => {
   mocks.cardsEnabled = true;
   month = {
-    month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 3, items: [],
+    month: "2027-01", timezone: "America/Mexico_City", saved: true, version: 3, items: [], repeating_items: [],
     figures: [{ ...mxn, projected_money_left: "19700", available_now: "20000", reserve: "0", income_expected: "0",
       planned_expenses: "0", unpaid_expenses: "0", card_payments_due: "300", remaining_commitments: "300" }],
     accounts: [

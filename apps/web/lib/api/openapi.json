@@ -2247,6 +2247,16 @@
               "format": "int64",
               "minimum": 1
             }
+          },
+          {
+            "name": "from_now_on",
+            "in": "path",
+            "description": "Also stop what it repeats from.",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -2294,7 +2304,7 @@
             }
           },
           "409": {
-            "description": "budget_month_not_current or budget_version_conflict",
+            "description": "budget_month_not_current, budget_version_conflict or budget_item_does_not_repeat",
             "content": {
               "application/json": {
                 "schema": {
@@ -2398,7 +2408,7 @@
             }
           },
           "409": {
-            "description": "budget_month_not_current, budget_version_conflict or budget_has_links",
+            "description": "budget_month_not_current, budget_version_conflict, budget_has_links or budget_item_does_not_repeat",
             "content": {
               "application/json": {
                 "schema": {
@@ -2897,6 +2907,359 @@
         ]
       }
     },
+    "/v1/budget-templates": {
+      "get": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "budget_templates",
+        "responses": {
+          "200": {
+            "description": "What repeats, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_Vec_TemplateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "add_budget_template",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Required, 1-128 characters. Reuse it only to retry the same request.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "It repeats from now on. No balance changes. A retry returns the first answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_SavedItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or category_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict, or with add_to_month: budget_setup_required, budget_month_not_current or budget_month_not_started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/budget-templates/{templateId}": {
+      "delete": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "stop_budget_template",
+        "parameters": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "expected_version",
+            "in": "path",
+            "description": "The version the removal is based on.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It no longer repeats. Items already planned stay. Stopping it again also succeeds."
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_version_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Budgets"
+        ],
+        "operationId": "change_budget_template",
+        "parameters": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "All its fields are replaced, for the months that are started from now on. Items already planned stay as they are.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_SavedItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or category_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "profile_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It was not found or was stopped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "budget_version_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/budgets": {
       "post": {
         "tags": [
@@ -2926,7 +3289,7 @@
         },
         "responses": {
           "201": {
-            "description": "The month has started with last month's roles and the ones sent. A retry returns the first answer.",
+            "description": "The month has started with last month's roles, the ones sent and the items that repeat. A retry returns the first answer.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5905,6 +6268,26 @@
         },
         "additionalProperties": false
       },
+      "AddTemplate": {
+        "type": "object",
+        "required": [
+          "template"
+        ],
+        "properties": {
+          "add_to_month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Also adds its items to this month, which must be the current one, as YYYY-MM. Without it, the\nfirst ones come with the next month that is started.",
+            "example": "2027-01"
+          },
+          "template": {
+            "$ref": "#/components/schemas/TemplateInput"
+          }
+        },
+        "additionalProperties": false
+      },
       "AllocatePaymentRequest": {
         "type": "object",
         "required": [
@@ -6127,6 +6510,7 @@
           "amount",
           "expected_date",
           "included",
+          "repeats",
           "status",
           "linked_amount",
           "on_card_amount",
@@ -6174,6 +6558,17 @@
           "on_card_amount": {
             "type": "string",
             "description": "The part of linked_amount bought with a credit card."
+          },
+          "repeats": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RepeatsResponse",
+                "description": "Null when it does not repeat."
+              }
+            ]
           },
           "status": {
             "type": "string",
@@ -6522,6 +6917,11 @@
             "description": "The item's version this change is based on.",
             "minimum": 1
           },
+          "from_now_on": {
+            "type": "boolean",
+            "description": "Also change what it repeats from, with the fields that this request changes. included is\nalways for this month only.",
+            "default": false
+          },
           "included": {
             "type": "boolean"
           },
@@ -6533,6 +6933,25 @@
           "type": {
             "type": "string",
             "pattern": "^(income|expense)$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeTemplate": {
+        "type": "object",
+        "required": [
+          "template",
+          "expected_version"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The version this change is based on.",
+            "minimum": 1
+          },
+          "template": {
+            "$ref": "#/components/schemas/TemplateInput"
           }
         },
         "additionalProperties": false
@@ -7312,7 +7731,8 @@
               "figures",
               "accounts",
               "cards",
-              "items"
+              "items",
+              "repeating_items"
             ],
             "properties": {
               "accounts": {
@@ -7343,6 +7763,13 @@
               "month": {
                 "type": "string",
                 "example": "2027-01"
+              },
+              "repeating_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepeatingItemResponse"
+                },
+                "description": "What starting this month will add, already in the figures. Empty once it has started."
               },
               "saved": {
                 "type": "boolean",
@@ -8198,6 +8625,65 @@
           }
         }
       },
+      "DataEnvelope_Vec_TemplateResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "version",
+                    "type",
+                    "name",
+                    "category_id",
+                    "currency_id",
+                    "amount"
+                  ],
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    },
+                    "category_id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "currency_id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "income or expense"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Send it back as expected_version when changing or stopping it."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "DataEnvelope_Vec_TimezoneResponse": {
         "type": "object",
         "required": [
@@ -8702,7 +9188,8 @@
           "figures",
           "accounts",
           "cards",
-          "items"
+          "items",
+          "repeating_items"
         ],
         "properties": {
           "accounts": {
@@ -8733,6 +9220,13 @@
           "month": {
             "type": "string",
             "example": "2027-01"
+          },
+          "repeating_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepeatingItemResponse"
+            },
+            "description": "What starting this month will add, already in the figures. Empty once it has started."
           },
           "saved": {
             "type": "boolean",
@@ -9269,6 +9763,59 @@
         },
         "additionalProperties": false
       },
+      "RepeatingItemResponse": {
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "currency_id",
+          "currency_code",
+          "amount",
+          "expected_date"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expected_date": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "income or expense"
+          }
+        }
+      },
+      "RepeatsResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ScheduleResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "template_id"
+            ],
+            "properties": {
+              "template_id": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ],
+        "description": "How an item repeats."
+      },
       "RoleChoice": {
         "type": "object",
         "required": [
@@ -9373,6 +9920,42 @@
           },
           "due_rule": {
             "$ref": "#/components/schemas/DueRuleDto"
+          }
+        }
+      },
+      "ScheduleResponse": {
+        "type": "object",
+        "required": [
+          "every",
+          "day",
+          "second_day",
+          "month"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "every": {
+            "type": "string",
+            "pattern": "^(month|half_month|year)$"
+          },
+          "month": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "second_day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -9753,6 +10336,124 @@
             "type": "string"
           }
         }
+      },
+      "TemplateInput": {
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "category_id",
+          "currency_id",
+          "amount",
+          "every",
+          "day"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Of each item. Above zero, with no more decimals than the currency has.",
+            "example": "123.45"
+          },
+          "category_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "An active category of the same type."
+          },
+          "currency_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "day": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A shorter month uses its last day.",
+            "maximum": 31,
+            "minimum": 1
+          },
+          "every": {
+            "type": "string",
+            "description": "half_month adds two items to each month.",
+            "pattern": "^(month|half_month|year)$"
+          },
+          "month": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Only for year, and needed there: 12 is December.",
+            "maximum": 12,
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "second_day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Only for half_month, and needed there.",
+            "maximum": 31,
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "pattern": "^(income|expense)$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TemplateResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ScheduleResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "type",
+              "name",
+              "category_id",
+              "currency_id",
+              "amount"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "category_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "currency_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "description": "income or expense"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Send it back as expected_version when changing or stopping it."
+              }
+            }
+          }
+        ]
       },
       "TimezoneResponse": {
         "type": "object",

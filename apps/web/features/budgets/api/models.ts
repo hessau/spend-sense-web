@@ -26,6 +26,20 @@ export type ItemFields = {
 };
 export type SavedItem = { id: number; version: number };
 
+/** On which days something repeats. A shorter month uses its last day. */
+export type Schedule = {
+  /** Twice a month adds two items to each month. */
+  every: "month" | "half_month" | "year";
+  day: number;
+  /** Only for twice a month. */
+  second_day: number | null;
+  /** Only for every year: 12 is December. */
+  month: number | null;
+};
+/** What repeats. Each month that starts gets its items. */
+export type TemplateFields = Pick<ItemFields, "type" | "name" | "category_id" | "currency_id" | "amount"> & Schedule;
+export type Template = SavedItem & TemplateFields;
+
 type InCurrency = { currency_id: number; currency_code: string };
 
 export type BudgetFigures = InCurrency & {
@@ -76,7 +90,10 @@ export type BudgetItem = SavedItem & ItemFields & InCurrency & {
   /** Never below zero. */
   unpaid_amount: string;
   links: ItemLink[];
+  repeats: (Schedule & { template_id: number }) | null;
 };
+
+export type RepeatingItem = InCurrency & Pick<ItemFields, "type" | "name" | "amount" | "expected_date">;
 
 export type NewLink = { transaction_id: number; amount: string };
 export type LinkableTransaction = {
@@ -112,6 +129,8 @@ export type MonthBudget = {
   accounts: BudgetAccount[];
   cards: BudgetCard[];
   items: BudgetItem[];
+  /** What starting the month will add, already in the figures. Empty once it has started. */
+  repeating_items: RepeatingItem[];
 } & (
   | { saved: true; version: number }
   /** A forecast: the month has not started and nothing is stored. */
