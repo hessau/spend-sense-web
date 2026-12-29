@@ -79,6 +79,7 @@ export function TransactionLinks({ transaction: { id, currency_id } }: { transac
         ) : <Typography color="text.secondary">Not linked to a planned item.</Typography>}
         <Typography>{show(unlinked_amount)} not linked</Typography>
         <ErrorNotice error={notice || linking.error} />
+        {view.error ? <ResourceState error={view.error} reload={view.reload} /> : null}
         {linking.original || items.length ? (
           <Validation error={linking.error}>
             <Stack component="form" spacing={3} onSubmit={(event) => { event.preventDefault(); submit(); }}>

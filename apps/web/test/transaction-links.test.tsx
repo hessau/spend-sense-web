@@ -96,6 +96,20 @@ it("explains a refusal", async () => {
   expect(await screen.findByText(/does not have that much left to link/)).toBeInTheDocument();
 });
 
+it("offers to load again when the values after a change could not be read", async () => {
+  show();
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  link.mockImplementationOnce(async () => {
+    mocks.data.mockImplementationOnce(async () => { throw lost(); });
+    links = { unlinked_amount: "0", links: [food], linkable_items: [] };
+    return { id: 6 };
+  });
+  await press("Link to budget");
+  await press("Try again");
+  await waitFor(() => expect(screen.getByText(/MXN.0\.00 not linked/)).toBeInTheDocument());
+  expect(screen.getByRole("button", { name: /^Unlink Food/ })).toBeEnabled();
+});
+
 it("asks before it removes a link", async () => {
   show();
   await press("Unlink Food (enero de 2027)");
