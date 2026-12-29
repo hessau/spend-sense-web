@@ -33,7 +33,7 @@ Each step is its own PR, built on the one before. The first is built on slice 2'
 - An expense added as "Every month" is in this month with its rhythm shown, and on the page of repeating items.
 - Twice a month asks for two days and adds two items. Every year asks for a month, and says when the item will come if that is not this month.
 - Editing an item that repeats changes only this month, unless "From now on" is chosen. Removing asks the same.
-- A change on the page of repeating items leaves this month as it is, and the page says so.
+- A change on the page of repeating items leaves this month as it is, and the page says so. Adding something there asks whether it starts this month too.
 - Before a month starts, its page lists each item it will get with its day and amount, and saves nothing.
 - `./scripts/verify` passes at each step, and the budget browser tests pass at both sizes.
 
@@ -54,6 +54,7 @@ The owner asked for the first version to be built without waiting, and audited i
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-29 | D20: "From now on" with nothing changed saves nothing, and the form says so | The API copies only what was changed, so later months would not change. The alternative was to close the form as if they had | - |
+| 2026-12-29 | December 29, D26, after the audit: adding on the "Repeating items" page asks whether it starts this month too. Nothing is chosen at first. It does not ask while this month is not started, or for a yearly item of another month | The owner's choice. Both answers are usual, so neither is a safe guess | The row below |
 | 2026-12-29 | D26: what is added on the "Repeating items" page never enters the current month, and the page says so | It starts with the next month started. To have it this month too, add it on the budget page. The alternative was to ask each time | - |
 | 2026-12-29 | D21: a yearly item of another month is saved, and a message says when it comes | It is not in the month on screen, so it would look lost. The alternative was to refuse it here | - |
 | 2026-12-29 | What repeats is kept apart from the items, with its own page | The owner chose it: a change for one month must not carry on, and something yearly can be stopped at any time | A "Repeats every month" mark on the item |
