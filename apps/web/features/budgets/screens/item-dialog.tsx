@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, Typography, useMediaQuery, useTheme,
+  Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, useMediaQuery, useTheme,
 } from "@mui/material";
 import { DatePicker } from "@spendsense/financial-components";
 import { ErrorNotice, Field, Validation } from "../../../components/finance/shared";
@@ -23,8 +23,8 @@ type Values = Fields & { currency_code?: string; expected_date?: string; schedul
 export function ItemDialog({ month, kind, title, type: firstType, values, currency: usual, busy, locked = false, error, onSubmit, onClose }: {
   /** Of the date. The original request can belong to a month that has ended. */
   month?: string;
-  /** A new item can repeat. One that repeats already changes for its month or for good. What repeats has no date. */
-  kind: "new" | "once" | "repeating" | "template";
+  /** A new item can repeat. One that repeats already changes for its month or for good. */
+  kind: "new" | "once" | "repeating";
   title: string;
   type: ItemType;
   values?: Values;
@@ -60,14 +60,14 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
   if (values?.currency_code && !codes.some(({ id }) => id === values.currency_id))
     codes.push({ id: values.currency_id, code: values.currency_code });
 
-  const schedule = kind === "new" || kind === "template" ? scheduleOf(draft) : undefined;
+  const schedule = kind === "new" ? scheduleOf(draft) : undefined;
 
   function submit() {
     const invalid = !validAmount(amount.trim(), decimals) ? `Enter an amount above zero with at most ${decimals} decimal places.`
       : !schedule && !date ? "Choose the expected date."
       // Only what is changed here goes on to later months.
       : fromNowOn && values && values.type === type && values.name === name.trim() && values.category_id === category && values.currency_id === currency
-        && values.amount === amount.trim() && values.expected_date === date ? "Nothing changed here, so later months would stay as they are. To change only those, use Repeating items."
+        && values.amount === amount.trim() && values.expected_date === date ? "Nothing changed here, so later months would stay as they are."
       : undefined;
     setProblem(invalid && new Error(invalid));
     if (invalid) return;
@@ -101,7 +101,7 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
               </Field>
               <Field label="Amount" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)}
                 helperText={`Up to ${decimals} decimal places`} />
-              {kind === "new" || kind === "template" ? <ScheduleFields value={draft} onChange={setDraft} required={kind === "template"} /> : null}
+              {kind === "new" ? <ScheduleFields value={draft} onChange={setDraft} /> : null}
               {month && !schedule ? <DatePicker label="Expected date" required value={date} onChange={setDate} disabled={busy || locked}
                 min={`${month}-01`} max={lastDay(month)} helperText="A day in this month" /> : null}
               {kind === "repeating" && month ? (
@@ -113,7 +113,6 @@ export function ItemDialog({ month, kind, title, type: firstType, values, curren
                   </RadioGroup>
                 </FormControl>
               ) : null}
-              {kind === "template" ? <Typography color="text.secondary">It counts from the next month you start. What is already planned stays as it is.</Typography> : null}
             </Stack>
           </Validation>
         </DialogContent>
