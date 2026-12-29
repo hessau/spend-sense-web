@@ -21,32 +21,25 @@ const transaction = {
   is_opening_balance: false, transaction_date: "2027-01-10T18:00:00Z", description: "Store", notes: null,
   created_at: "2027-01-10T18:00:00Z", updated_at: "2027-01-10T18:00:00Z",
 };
-const item = (id: number, name: string, fields = {}) => ({ id, name, type: "expense", currency_id: 1, ...fields });
+const home = { id: 8, name: "Home", month: "2027-01", expected_date: "2027-01-15" };
 const food = { id: 5, item_id: 7, item_name: "Food", item_removed: false, month: "2027-01", amount: "600" };
 const lost = () => new ApiError(0, { code: "network_error" });
 let links: TransactionLinks;
-let current: string | null;
-let late: object[];
 let shown: object;
 const link = vi.fn();
 
 beforeEach(() => {
   sessionStorage.clear();
-  links = { unlinked_amount: "400", links: [food] };
-  current = "2027-01";
-  late = [item(3, "Home", { expected_date: "2026-12-05" })];
+  links = { unlinked_amount: "400", links: [food], linkable_items: [home, { ...home, id: 3, month: "2026-12", expected_date: "2026-12-05" }] };
   shown = transaction;
   link.mockReset().mockImplementation(async () => {
-    links = { unlinked_amount: "0", links: [food, { ...food, id: 6, item_id: 8, item_name: "Home", amount: "400" }] };
+    links = { unlinked_amount: "0", links: [food, { ...food, id: 6, item_id: 8, item_name: "Home", amount: "400" }], linkable_items: [] };
     return { id: 6 };
   });
-  mocks.request.mockReset().mockImplementation(async () => { links = { unlinked_amount: "1000", links: [] }; });
+  mocks.request.mockReset().mockImplementation(async () => { links = { unlinked_amount: "1000", links: [], linkable_items: [] }; });
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown; headers: Record<string, string> }) => {
     if (path === "transactions/9") return shown;
     if (path === "transactions/9/budget-links") return links;
-    if (path === "budget-settings") return { setup_required: !current, timezone: null, current_month: current };
-    if (path === "budgets/2027-01") return { items: [item(7, "Food"), item(8, "Home"), item(10, "Pay", { type: "income" }), item(11, "Trip", { currency_id: 2 })],
-      unfinished_items: late };
     if (options) return link(path, options.json, options.headers["Idempotency-Key"]);
     throw new Error(path);
   });
@@ -65,11 +58,11 @@ it("shows the items it pays for and what is not linked", async () => {
   expect(screen.getByText(/MXN.400\.00 not linked/)).toBeInTheDocument();
 });
 
-it("links what is left to an item of its type and currency", async () => {
+it("links what is left to one of the items the API offers", async () => {
   show();
   const choice = await screen.findByLabelText(/^Planned item/);
-  expect(within(choice).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an item", "Home", "Home · diciembre de 2026"]);
-  await userEvent.selectOptions(choice, "Home");
+  expect(within(choice).getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an item", "Home · enero de 2027", "Home · diciembre de 2026"]);
+  await userEvent.selectOptions(choice, "Home · enero de 2027");
   expect(screen.getByLabelText(/^Amount to link/)).toHaveValue("400");
   await press("Link to budget");
   await waitFor(async () => expect((await linked()).getByText(/^Home/)).toBeInTheDocument());
@@ -85,8 +78,8 @@ it("saves one link when the answer is lost and the page is loaded again", async 
   await press("Link to budget");
   expect(await screen.findByText(/may already be saved/)).toBeInTheDocument();
   first.unmount();
-  // It was saved, so the item is paid and no longer in the list.
-  late = [];
+  // It was saved, so the item is no longer offered.
+  links.linkable_items = [];
   show();
   expect(await screen.findByLabelText(/^Planned item/)).toHaveDisplayValue("Home · diciembre de 2026");
   await press("Retry original request");
@@ -98,18 +91,24 @@ it("saves one link when the answer is lost and the page is loaded again", async 
 it("explains a refusal", async () => {
   link.mockRejectedValueOnce(new ApiError(409, { code: "budget_link_too_large" }));
   show();
-  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · enero de 2027");
   await press("Link to budget");
   expect(await screen.findByText(/does not have that much left to link/)).toBeInTheDocument();
 });
 
-it("removes a link, also before budgets are set up again", async () => {
-  current = null;
+it("asks before it removes a link", async () => {
   show();
   await press("Unlink Food (enero de 2027)");
+  await press("Keep it");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(mocks.request).not.toHaveBeenCalled();
+  await press("Unlink Food (enero de 2027)");
+  const question = within(screen.getByRole("dialog", { name: "Unlink “Food”?" }));
+  expect(question.getByText(/MXN.600\.00 will no longer count/)).toBeInTheDocument();
+  await userEvent.click(question.getByRole("button", { name: "Unlink" }));
   expect(await screen.findByText("Not linked to a planned item.")).toBeInTheDocument();
   expect(mocks.request.mock.calls).toEqual([["budget-links/5", { method: "DELETE" }]]);
-  expect(screen.getByRole("heading", { name: "Budget" })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Budget" })).toHaveFocus());
 });
 
 it.each([{ type: "adjustment" }, { is_opening_balance: true }])("is left out for %o, which cannot be linked", async (fields) => {
