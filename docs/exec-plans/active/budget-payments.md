@@ -1,11 +1,11 @@
 # Link payments to the plan
 
-**Status:** Building
+**Status:** Built and merged on December 29, 2026; waiting for one try with a real sign-in
 **Updated:** December 29, 2026
 
 ## Purpose
 
-A person can say which transactions pay for each planned item, so money is no longer counted twice: once as paid and once as still planned. This is slice 2 of the budget. The rules, and what the owner agreed to, are in the API project's `docs/exec-plans/active/budget-payments.md`. The API calculates every status and amount; these pages only show them.
+A person can say which transactions pay for each planned item, so money is no longer counted twice: once as paid and once as still planned. This is slice 2 of the budget. The rules, and what the owner agreed to, are in the API project's `docs/exec-plans/completed/budget-payments.md`. The API calculates every status and amount; these pages only show them.
 
 ## Scope
 
@@ -73,4 +73,4 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 
 ## Outcomes & Retrospective
 
-All five steps are built. Both budget browser tests pass at desktop and phone size on a production build, with a stand-in sign-in. To close: merge, deploy the API first, and try it once with a real session.
+All five steps are built. Both budget browser tests pass at desktop and phone size on a production build, with a stand-in sign-in. Merged on December 29, 2026. To close: deploy the API first, and try it once with a real session.

@@ -1,11 +1,11 @@
 # Repeating items in the budget
 
-**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
+**Status:** Done; changed on December 29, 2026 after the owner's audit; merged on December 29, 2026
 **Updated:** December 29, 2026
 
 ## Purpose
 
-A person plans rent, salary or a yearly bonus once and finds it in every month it belongs to. This is slice 3 of the budget. The rules are in the API project's `docs/exec-plans/active/budget-repeating.md`. The API decides what a month gets and on which day; these pages only show it.
+A person plans rent, salary or a yearly bonus once and finds it in every month it belongs to. This is slice 3 of the budget. The rules are in the API project's `docs/exec-plans/completed/budget-repeating.md`. The API decides what a month gets and on which day; these pages only show it.
 
 ## Scope
 

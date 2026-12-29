@@ -1,11 +1,11 @@
 # Other months and budget health
 
-**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
+**Status:** Done; changed on December 29, 2026 after the owner's audit; merged on December 29, 2026
 **Updated:** December 29, 2026
 
 ## Purpose
 
-A person sees whether the month's money covers the plan, what the next six months look like, and how earlier months turned out. This is slice 5 of the budget. The rules are in the API project's `docs/exec-plans/active/budget-other-months.md`. The API calculates everything; these pages only show it.
+A person sees whether the month's money covers the plan, what the next six months look like, and how earlier months turned out. This is slice 5 of the budget. The rules are in the API project's `docs/exec-plans/completed/budget-other-months.md`. The API calculates everything; these pages only show it.
 
 ## Scope
 

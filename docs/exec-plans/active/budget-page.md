@@ -1,11 +1,11 @@
 # Budget page: this month's plan
 
-**Status:** Building; agreed on December 27, 2026
-**Updated:** December 28, 2026
+**Status:** Built and merged on December 29, 2026; waiting for one try with a real sign-in
+**Updated:** December 29, 2026
 
 ## Purpose
 
-The user can open `/budgets`, plan the current month, and see how much money should be left at the end of it. This is the last step of budget slice 1. The API side is finished: `docs/exec-plans/active/budget-this-month.md` in the API project.
+The user can open `/budgets`, plan the current month, and see how much money should be left at the end of it. This is the last step of budget slice 1. The API side is finished: `docs/exec-plans/completed/budget-this-month.md` in the API project.
 
 ## Scope
 

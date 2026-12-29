@@ -1,11 +1,11 @@
 # Carry unfinished items over
 
-**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
+**Status:** Done; changed on December 29, 2026 after the owner's audit; merged on December 29, 2026
 **Updated:** December 29, 2026
 
 ## Purpose
 
-When a new month starts, a person sees what the last one left unpaid. They can move it to this month or record that it was paid. This is slice 4 of the budget. The rules are in the API project's `docs/exec-plans/active/budget-carryover.md`. The API decides what is unfinished; these pages only show it.
+When a new month starts, a person sees what the last one left unpaid. They can move it to this month or record that it was paid. This is slice 4 of the budget. The rules are in the API project's `docs/exec-plans/completed/budget-carryover.md`. The API decides what is unfinished; these pages only show it.
 
 ## Scope
 
