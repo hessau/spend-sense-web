@@ -361,8 +361,8 @@ export function TransactionForm({
   );
   const [amount, setAmount] = useState(initial?.amount || planned?.amount || "");
   const [final, setFinal] = useState(recovered?.payload.final_payment ?? false);
-  // What was left to pay when the form opened.
-  const lower = !!planned && isLower(amount, planned.amount);
+  // What was left to pay when the form opened. A request sent before no longer says it, so its own answer stays.
+  const lower = planned ? isLower(amount, planned.amount) : !!recovered?.payload.final_payment;
   const [error, setError] = useState<unknown>(
     recovered
       ? new Error(
@@ -576,7 +576,7 @@ export function TransactionForm({
                     : "Select a currency"
                 }
               />
-              {lower || recovered?.payload.final_payment ? <FinalPayment income={type === "income"} checked={final} onChange={setFinal} /> : null}
+              {lower ? <FinalPayment income={type === "income"} checked={final} onChange={setFinal} /> : null}
               {type === "adjustment" ? (
                 <>
                   <Select
