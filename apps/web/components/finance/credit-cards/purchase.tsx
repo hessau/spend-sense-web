@@ -6,11 +6,12 @@ import { PageHeader } from "@spendsense/financial-components";
 import type { AccountResponse } from "../../../lib/api/models";
 import type { CardTransaction } from "../../../lib/credit-cards/models";
 import { cardApi } from "../../../lib/credit-cards/api";
-import { localDateTime, safeReturn, validAmount } from "../../../lib/finance";
+import { isLower, localDateTime, safeReturn, validAmount } from "../../../lib/finance";
 import { plannedItem } from "../../../lib/planned-item";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
 import { useResource } from "../shared";
+import { FinalPayment } from "../final-payment";
 import { PlannedNotice } from "../planned-notice";
 import { useCardOperation } from "./operation";
 import { readState } from "./views";
@@ -36,6 +37,9 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
   const installments = transaction ? 0 : Number(params.get("installments"));
   const [financed, setFinanced] = useState(installments > 1);
   const [count, setCount] = useState(installments > 1 ? String(installments) : "");
+  const [final, setFinal] = useState(false);
+  // Lower than what was left to pay when the form opened.
+  const lower = !!planned && isLower(amount, planned.amount);
   const [firstDate, setFirstDate] = useState("");
   const [confirmation, setConfirmation] = useState<string>();
   const [result, setResult] = useState<CardTransaction>();
@@ -68,6 +72,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
     description: description.trim(),
     notes: notes.trim() || null,
     ...(planned ? { budget_item_id: planned.id } : {}),
+    ...(lower && final ? { final_payment: true } : {}),
     ...(financed ? {
       installment_plan: {
         installment_count: Number(count),
@@ -167,6 +172,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
         required
         slotProps={{ htmlInput: { inputMode: "decimal" } }}
       />
+      {lower ? <FinalPayment income={false} checked={final} onChange={setFinal} /> : null}
       <TextField
         type="datetime-local"
         label="Purchase date"
@@ -254,7 +260,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
         </Typography>)}
       </Stack> : null}
     </ReadResult> : null}
-    {operation.pending ? <Typography>Original purchase: {String(operation.pending.payload.description)} · {String(operation.pending.payload.amount)} {currency?.code}.</Typography> : null}
+    {operation.pending ? <Typography>Original purchase: {String(operation.pending.payload.description)} · {String(operation.pending.payload.amount)} {currency?.code}{operation.pending.payload.final_payment ? " · Final payment" : ""}.</Typography> : null}
     {operation.notice}
     <Button
       type="submit"

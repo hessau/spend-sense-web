@@ -61,6 +61,7 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-29 | "Projected" and "Real" on every item, and a box for the final payment, not ticked at first | The owner wants both amounts, and a lower payment is not always the last one | "Paid" and "left" only |
+| 2026-12-29 | December 29, D24, after the audit: the card purchase form has the box too, when the amount is lower than what is left | The owner's choice. Cards are often used for less than planned, and unlinking and linking again is too much work | The row below |
 | 2026-12-29 | On a transaction's page the box is always there; the card purchase form has none | That page does not know what is left of an item. A card purchase links the whole amount by itself. To make it the final one, unlink it and link it again with the box | - |
 | 2026-12-28 | Recording from an item opens the normal transaction form, filled in through its address | It already handles accounts, card purchases, installments and lost answers. A form inside the budget page would repeat all of that | - |
 | 2026-12-28 | Linking suggests all that is left of the transaction | The API gives that amount. Suggesting the smaller of it and what the item needs would make the page calculate | - |
