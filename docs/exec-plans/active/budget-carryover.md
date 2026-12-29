@@ -50,6 +50,7 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
+| 2026-12-29 | D5: one route carries over one or many items, all or none | The page has one button. It replaces the route for one item, which was never merged. The alternative was to keep both | `budget-items/{id}/carry-over` |
 | 2026-12-29 | Boxes to choose items, and one button | The owner's choice in the audit: one by one is too much work with many items | A button on each item |
 | 2026-12-28 | D4: nothing is carried over by itself | Money planned for food and never needed should not come along. The alternative was to carry everything | - |
 | 2026-12-28 | D10: it asks nothing first | The item is expected today, and its date can be edited afterwards. The alternative was to ask for a date | - |
