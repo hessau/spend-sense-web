@@ -16,9 +16,11 @@ export function scheduleOf({ every, day, second_day, month }: ScheduleDraft): Sc
 
 const native = { select: { native: true }, inputLabel: { shrink: true } };
 
-export function ScheduleFields({ value, onChange }: {
+export function ScheduleFields({ value, onChange, required = false }: {
   value: ScheduleDraft;
   onChange: (value: ScheduleDraft) => void;
+  /** It always repeats. */
+  required?: boolean;
 }) {
   const format = useBudgetFormat();
   const set = (changes: Partial<ScheduleDraft>) => onChange({ ...value, ...changes });
@@ -34,9 +36,9 @@ export function ScheduleFields({ value, onChange }: {
   );
   return (
     <>
-      <Field select label="Repeats" name="every" value={value.every} slotProps={native}
+      <Field select label="Repeats" name="every" value={value.every} required={required} slotProps={native}
         onChange={(event) => set({ every: event.target.value as ScheduleDraft["every"] })}>
-        <option value="">No</option>
+        <option value="" disabled={required}>{required ? "Choose how often" : "No"}</option>
         {Object.entries(rhythms).map(([every, name]) => <option key={every} value={every}>{name}</option>)}
       </Field>
       {value.every === "year" ? (
