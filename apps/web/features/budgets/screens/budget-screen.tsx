@@ -57,6 +57,7 @@ export function BudgetScreen() {
             <Button component={NextLink} href="/budgets/repeating">Repeating items</Button>
             <Button component={NextLink} href="/budgets/outlook">Next months</Button>
             <Button component={NextLink} href="/budgets/past">Past months</Button>
+            <Button component={NextLink} href="/budgets/purchase">Plan a purchase</Button>
           </>
         ) : null} />
       {month ? <MonthEnd budget={month} stale={budget.stale} reload={() => finish()} /> : null}

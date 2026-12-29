@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import NextLink from "next/link";
 import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { Panel } from "../../../components/finance/shared";
@@ -6,6 +7,7 @@ import { useFinance } from "../../../components/finance/workspace";
 import { recordHref } from "../../../lib/planned-item";
 import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink, TemplateFields } from "../api/models";
+import { askedExpense, forgetAskedExpense } from "../logic/asked-expense";
 import { carryOver } from "../logic/carry-over";
 import { rhythms, useBudgetFormat } from "../logic/format";
 import { itemNames } from "../logic/item-names";
@@ -32,7 +34,19 @@ export function Items({ budget, stale, change, finish }: {
 }) {
   const { categories, userId } = useFinance();
   const format = useBudgetFormat();
-  const [asked, setAsked] = useState<ItemType>();
+  // A purchase the person decided on opens the form by itself.
+  const [wanted, setWanted] = useState(askedExpense);
+  const [asked, setAsked] = useState<ItemType | undefined>(wanted && "expense");
+  function closeAdd() {
+    // No button opened it, so there is none to go back to.
+    const byItself = !!wanted;
+    flushSync(() => {
+      setAsked(undefined);
+      setWanted(undefined);
+    });
+    if (byItself) headings.current.expense?.focus();
+    forgetAskedExpense();
+  }
   // The month goes with the item, so that a lost answer can still be found out after the month ends.
   type Addition = { month: string } & ({ item: ItemFields; template?: undefined } | { item?: undefined; template: TemplateFields });
   const sent = useRef<Addition>(undefined);
@@ -41,7 +55,7 @@ export function Items({ budget, stale, change, finish }: {
     const { month, item, template } = addition;
     return item ? budgetApi.addItem(month, item, key) : budgetApi.addTemplate(template, key, month);
   }, (error) => {
-    setAsked(undefined);
+    closeAdd();
     // When it is not in the list that is shown, say where it went.
     const { month, item, template } = sent.current!;
     const name = (item ?? template).name;
@@ -54,7 +68,7 @@ export function Items({ budget, stale, change, finish }: {
   // A currency is not a guess when there is only one.
   const currency = budget.figures.length === 1 ? budget.figures[0]!.currency_id : undefined;
   // An addition whose outcome is still unknown opens by itself, so that it can be retried.
-  const add = asked ?? added?.type;
+  const add = added?.type ?? asked;
   // The item goes with the link, so that a lost answer can be named when the page is loaded again.
   type Linking = { item: Pick<BudgetItem, "id" | "name" | "currency_id" | "currency_code">; link: NewLink };
   const [linked, setLinked] = useState<BudgetItem>();
@@ -160,8 +174,8 @@ export function Items({ budget, stale, change, finish }: {
       })}
       <Unfinished items={budget.unfinished_items} accounts={budget.accounts} action={action} onLink={openLink} onCarry={(items) => void carry(items)} onUnlink={askUnlink} />
       {add ? <ItemDialog kind="new" month={adding.original?.month ?? budget.month} title={lists.find(({ type }) => type === add)!.add} type={add}
-        values={added && { ...added, schedule: adding.original?.template }} currency={currency}
-        busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={() => setAsked(undefined)}
+        values={added ? { ...added, schedule: adding.original?.template } : wanted} currency={currency}
+        busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={closeAdd}
         onSubmit={(fields, { date, schedule }) => {
           setAsked(add);
           keepCurrency(userId, fields.currency_id);

@@ -1,6 +1,6 @@
 # Purchase planning
 
-**Status:** Building; changed on December 29, 2026 after the owner's audit
+**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
 **Updated:** December 29, 2026
 
 ## Purpose
@@ -39,7 +39,7 @@ Each step is its own PR, built on slice 5's. The API's PRs merge and deploy firs
 ## Progress
 
 - [x] Step 1 (December 28, 2026)
-- [ ] Step 2
+- [x] Step 2 (December 28, 2026)
 
 ## Surprises & Discoveries
 
@@ -52,6 +52,10 @@ The owner asked for this plan to be written and built without waiting, so every 
 | Date | Decision | Why | Replaces |
 | --- | --- | --- | --- |
 | 2026-12-29 | "How will you pay?" offers cash or a debit card, and each credit card | The owner's choice in the audit: with a card it is clear where the debt is. Interest stays out | Only a first month and a number of payments |
+| 2026-12-29 | December 29, D17 and D29: a purchase can start up to 24 months ahead, with a card or with cash | The owner's choice in the audit for cards. One limit for both is simpler to remember | 12 months |
+| 2026-12-29 | December 29, D27: the card button always shows. For a later purchase the form starts at today, and a note says to record it when it is bought | The owner's choice in the audit: the date can be chosen in the card form, so there is no reason to hide the button | December 29, D22 |
+| 2026-12-29 | December 29, D22: the card button is there only when the purchase date is today | The card form records what was bought. With a later date it would be refused, or lower the available credit now | A button for any date |
+| 2026-12-29 | December 29, D23: the cash button is there only for one payment in this month | Later months cannot be planned yet, so the text says to add each payment once its month has started. The alternative was a button that adds only the first payment | - |
 | 2026-12-29 | A button opens the right form, filled in | The owner's choice in the audit. A card purchase must be recorded on the card, not as a planned expense, or it would count twice | A sentence that always said to add an expense |
 | 2026-12-28 | D6: nothing is saved | The page answers a question. The alternative was a saved list of wishes or goals | - |
 | 2026-12-28 | D17: a price, a first month and a number of payments | They describe any way of paying. The alternative was to choose a card | - |
@@ -61,4 +65,4 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 ## Outcomes & Retrospective
 
-To fill in when finished.
+Built as planned. After an independent review, the answer also says when a month has a problem without the purchase, and when the figures are not complete (D24 of `budget-other-months.md`). Browser tests passed at both sizes with a stand-in sign-in. Not tried with a real sign-in or real data.

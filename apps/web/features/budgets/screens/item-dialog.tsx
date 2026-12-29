@@ -31,7 +31,7 @@ export function ItemDialog({ month, addTo, wasAddedTo, kind, title, type: firstT
   kind: "new" | "once" | "repeating" | "template";
   title: string;
   type: ItemType;
-  values?: Values;
+  values?: Partial<Values>;
   /** Suggested when the person has not used one yet. */
   currency?: number;
   busy: boolean;
@@ -47,7 +47,7 @@ export function ItemDialog({ month, addTo, wasAddedTo, kind, title, type: firstT
   const [name, setName] = useState(values?.name ?? "");
   const [category, setCategory] = useState<number | "">(values?.category_id ?? "");
   const [currency, setCurrency] = useState<number | "">(() => {
-    if (values) return values.currency_id;
+    if (values?.currency_id) return values.currency_id;
     const suggested = lastCurrency(userId) ?? usual;
     return currencies.find(({ id }) => id === suggested)?.id ?? "";
   });
@@ -62,7 +62,7 @@ export function ItemDialog({ month, addTo, wasAddedTo, kind, title, type: firstT
   const native = { select: { native: true }, inputLabel: { shrink: true } };
   const codes = currencies.map(({ id, code }) => ({ id, code }));
   // An item keeps a currency that is no longer offered.
-  if (values?.currency_code && !codes.some(({ id }) => id === values.currency_id))
+  if (values?.currency_id && values.currency_code && !codes.some(({ id }) => id === values.currency_id))
     codes.push({ id: values.currency_id, code: values.currency_code });
 
   const schedule = kind === "new" || kind === "template" ? scheduleOf(draft) : undefined;

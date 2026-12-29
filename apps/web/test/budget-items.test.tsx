@@ -124,6 +124,24 @@ it("adds something that repeats, for this month and the next ones", async () => 
   expect(add).not.toHaveBeenCalled();
 });
 
+it("opens filled in for a purchase the person decided on, and only once", async () => {
+  window.history.replaceState(null, "", "/budgets?add=expense&amount=1200.5&currency_id=1");
+  const first = show();
+  expect(await screen.findByRole("dialog", { name: "Add expense" })).toBeInTheDocument();
+  expect(field(/^Amount/)).toHaveValue("1200.5");
+  expect(field(/^Currency/)).toHaveDisplayValue("MXN");
+  await press("Cancel");
+  await closed();
+  expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+  expect(window.location.search).toBe("");
+  await press("Add expense");
+  expect(field(/^Amount/)).toHaveValue("");
+  first.unmount();
+  show();
+  await ready("Exclude Rent");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
 it("asks for two different days, twice a month", async () => {
   show();
   await fillRepeating();

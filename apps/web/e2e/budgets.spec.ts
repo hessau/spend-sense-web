@@ -181,3 +181,34 @@ test("pays a planned expense with a new transaction, then moves the link", async
     await api(page, `accounts/${account.id}/close`, {});
   }
 });
+
+test("looks at the months around this one and plans a purchase", async ({ page }) => {
+  test.slow();
+  const { account, currency } = await newAccount(page);
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  try {
+    await openMonth(page, account);
+    await page.getByRole("link", { name: "Next months" }).click();
+    const months = page.getByRole("region", { name: `Next months in ${currency.code}` });
+    await expect(months.getByRole("heading", { level: 3 })).toHaveCount(6);
+    await fits();
+
+    await page.getByRole("link", { name: "Back to this month" }).click();
+    await page.getByRole("link", { name: "Past months" }).click();
+    await expect(page.getByLabel("Month").or(page.getByText(/There are no past months yet/))).toBeVisible();
+    await fits();
+
+    await page.getByRole("link", { name: "Back to this month" }).click();
+    await page.getByRole("link", { name: "Plan a purchase" }).click();
+    await page.getByLabel("Price").fill("100");
+    await page.getByLabel("Currency").selectOption({ label: currency.code });
+    await page.getByLabel("Monthly payments").fill("3");
+    await page.getByRole("button", { name: "Check" }).click();
+    const left = page.getByRole("region", { name: "Money left each month" });
+    await expect(left.getByRole("heading", { level: 3 })).toHaveCount(7);
+    await expect(left.getByRole("definition").first()).toContainText("33.34");
+    await fits();
+  } finally {
+    await api(page, `accounts/${account.id}/close`, {});
+  }
+});

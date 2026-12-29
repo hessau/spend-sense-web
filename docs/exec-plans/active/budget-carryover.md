@@ -1,6 +1,6 @@
 # Carry unfinished items over
 
-**Status:** Building; changed on December 29, 2026 after the owner's audit
+**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
 **Updated:** December 29, 2026
 
 ## Purpose
@@ -60,4 +60,4 @@ The owner asked for this plan to be written and built without waiting, so every 
 
 ## Outcomes & Retrospective
 
-To fill in when finished.
+Built, with one change after an independent review: the month that is left keeps the item as it was, and no sum of its links (D23). Browser tests passed at both sizes with a stand-in sign-in. Not tried with a real sign-in or real data.

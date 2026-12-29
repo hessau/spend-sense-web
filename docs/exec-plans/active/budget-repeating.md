@@ -1,6 +1,6 @@
 # Repeating items in the budget
 
-**Status:** Building; changed on December 29, 2026 after the owner's audit
+**Status:** Built; changed on December 29, 2026 after the owner's audit; waiting for merge
 **Updated:** December 29, 2026
 
 ## Purpose
@@ -65,4 +65,4 @@ The owner asked for the first version to be built without waiting, and audited i
 
 ## Outcomes & Retrospective
 
-To fill in when finished.
+Built as planned. An independent review found that the page did not say that removing a repeating item ends it; it does now. Browser tests passed at both sizes with a stand-in sign-in. Not tried with a real sign-in or real data.
