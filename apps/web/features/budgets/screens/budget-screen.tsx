@@ -52,7 +52,13 @@ export function BudgetScreen() {
     <Stack spacing={3}>
       <PageHeader title="Budget" eyebrow={month && format.month(month.month)}
         description="See how much money should be left at the end of the month. Plans do not move money."
-        actions={month ? <Button component={NextLink} href="/budgets/repeating">Repeating items</Button> : null} />
+        actions={month ? (
+          <>
+            <Button component={NextLink} href="/budgets/repeating">Repeating items</Button>
+            <Button component={NextLink} href="/budgets/outlook">Next months</Button>
+            <Button component={NextLink} href="/budgets/past">Past months</Button>
+          </>
+        ) : null} />
       {month ? <MonthEnd budget={month} stale={budget.stale} reload={() => finish()} /> : null}
       <ErrorNotice error={notice} />
       {news ? <Alert severity="info">{news}</Alert> : null}

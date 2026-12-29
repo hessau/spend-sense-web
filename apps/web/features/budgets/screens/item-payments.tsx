@@ -9,7 +9,7 @@ const words = {
   expense: { unpaid: "Unpaid", partially_paid: "Partly paid", paid: "Paid", done: "paid" },
 } as const;
 
-export function ItemStatusChip({ item }: { item: BudgetItem }) {
+export function ItemStatusChip({ item }: { item: Pick<BudgetItem, "type" | "status"> }) {
   return <Chip size="small" variant={item.status === "unpaid" ? "outlined" : "filled"}
     color={item.status === "paid" ? "success" : "default"} label={words[item.type][item.status]} />;
 }
