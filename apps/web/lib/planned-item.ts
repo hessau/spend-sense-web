@@ -28,7 +28,7 @@ export function plannedItem(params: Pick<URLSearchParams, "get">, categories: Ca
   };
 }
 
-/** The page that records a card purchase, already filled in. */
+/** The page that records a card purchase, already filled in. The API gives a card exactly one currency, so the form knows it. */
 export function cardPurchaseHref({ account_id, purchase_date, amount, installments }: { account_id: number; purchase_date: string; amount: string; installments: number }) {
   return `/transactions/new?${new URLSearchParams({
     type: "expense", account_id: String(account_id), amount, date: purchase_date, installments: String(installments), returnTo: "/budgets",
