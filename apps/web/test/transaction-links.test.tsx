@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const show = () => render(<SpendSenseProvider locale="es-MX" currency="MXN"><TransactionPage id="9" /></SpendSenseProvider>);
-const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const press = async (name: string | RegExp) => userEvent.click(await screen.findByRole("button", { name }));
 const linked = async () => within(await screen.findByRole("list", { name: "Linked planned items" }));
 
 it("shows the items it pays for and what is not linked", async () => {
@@ -98,7 +98,7 @@ it("explains a refusal", async () => {
 
 it("offers to load again when the values after a change could not be read", async () => {
   show();
-  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home");
+  await userEvent.selectOptions(await screen.findByLabelText(/^Planned item/), "Home · enero de 2027");
   link.mockImplementationOnce(async () => {
     mocks.data.mockImplementationOnce(async () => { throw lost(); });
     links = { unlinked_amount: "0", links: [food], linkable_items: [] };
@@ -112,12 +112,12 @@ it("offers to load again when the values after a change could not be read", asyn
 
 it("asks before it removes a link", async () => {
   show();
-  await press("Unlink Food (enero de 2027)");
+  await press(/^Unlink Food \(enero de 2027, MXN.[\d.]+\)$/);
   await press("Keep it");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(mocks.request).not.toHaveBeenCalled();
-  await press("Unlink Food (enero de 2027)");
-  const question = within(screen.getByRole("dialog", { name: "Unlink “Food”?" }));
+  await press(/^Unlink Food \(enero de 2027, MXN.[\d.]+\)$/);
+  const question = within(screen.getByRole("dialog", { name: "Unlink “Food · enero de 2027”?" }));
   expect(question.getByText(/MXN.600\.00 will no longer count/)).toBeInTheDocument();
   await userEvent.click(question.getByRole("button", { name: "Unlink" }));
   expect(await screen.findByText("Not linked to a planned item.")).toBeInTheDocument();

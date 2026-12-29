@@ -56,7 +56,7 @@ export function TransactionLinks({ transaction: { id, currency_id } }: { transac
     if (!invalid) void linking.submit({ item_id: Number(chosen), item_name: names.get(Number(chosen))!, link: { transaction_id: id, amount: amount.trim() } });
   }
   const askUnlink = (link: (typeof links)[number]) => setQuestion({
-    title: `Unlink “${link.item_name}”?`, action: "Unlink",
+    title: `Unlink “${link.item_name} · ${format.month(link.month)}”?`, action: "Unlink",
     text: <Typography>{show(link.amount)} will no longer count for this item. The transaction stays.</Typography>,
     run: async () => await change.run(() => budgetApi.removeLink(link.id)) === "saved" ? heading.current : null,
   });
@@ -71,7 +71,7 @@ export function TransactionLinks({ transaction: { id, currency_id } }: { transac
                 <Typography sx={{ minWidth: 0 }}>{link.item_name} · {format.month(link.month)}{link.item_removed ? " (removed from the plan)" : ""}</Typography>
                 <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }}>
                   <Typography sx={amountStyle}>{show(link.amount)}</Typography>
-                  <Button aria-label={`Unlink ${link.item_name} (${format.month(link.month)})`} disabled={busy} onClick={() => askUnlink(link)}>Unlink</Button>
+                  <Button aria-label={`Unlink ${link.item_name} (${format.month(link.month)}, ${show(link.amount)})`} disabled={busy} onClick={() => askUnlink(link)}>Unlink</Button>
                 </Stack>
               </Stack>
             ))}
