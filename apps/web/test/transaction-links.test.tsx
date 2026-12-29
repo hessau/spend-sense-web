@@ -82,6 +82,9 @@ it("saves one link when the answer is lost and the page is loaded again", async 
   links.linkable_items = [];
   show();
   expect(await screen.findByLabelText(/^Planned item/)).toHaveDisplayValue("Home · diciembre de 2026");
+  // It shows what was sent, and that can no longer change.
+  expect(screen.getByRole("checkbox", { name: "This is the final payment" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "This is the final payment" })).toBeDisabled();
   await press("Retry original request");
   await waitFor(async () => expect((await linked()).getByText(/^Home/)).toBeInTheDocument());
   expect(link.mock.calls[1]).toEqual(link.mock.calls[0]);

@@ -94,7 +94,7 @@ export function TransactionLinks({ transaction: { id, type, currency_id } }: { t
                     : items.map((item) => <option key={item.id} value={item.id}>{names.get(item.id)}</option>)}
                 </Field>
                 <Field label="Amount to link" name="amount" required inputMode="decimal" value={amount} onChange={(event) => setTyped(event.target.value)} />
-                <FinalPayment income={type === "income"} checked={linking.original?.link.final_payment ?? final} onChange={setFinal} />
+                <FinalPayment income={type === "income"} checked={linking.original ? !!linking.original.link.final_payment : final} onChange={setFinal} />
               </Stack>
               <Button type="submit" variant="outlined" disabled={busy} sx={{ alignSelf: "flex-start" }}>
                 {linking.busy ? "Saving…" : linking.original ? "Retry original request" : "Link to budget"}
