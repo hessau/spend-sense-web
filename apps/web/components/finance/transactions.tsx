@@ -330,10 +330,12 @@ export function TransactionForm({
   // A card has its own form, only for purchases and only when card pages are on.
   const fitsPlanned = (a: (typeof accounts)[number]) =>
     !isCard(a) || (cardsEnabled && planned?.type === "expense");
+  const fitting = available.filter((a) => holdsPlanned(a) && fitsPlanned(a));
   const first =
     initial?.account_id ||
     Number(params.get("account_id")) ||
-    available.find((a) => holdsPlanned(a) && fitsPlanned(a))?.id ||
+    fitting.find((a) => planned?.accounts.includes(a.id))?.id ||
+    fitting[0]?.id ||
     available[0]?.id ||
     0;
   const [type, setType] = useState<string>(

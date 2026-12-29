@@ -23,10 +23,22 @@ export type ItemFields = {
   expected_date: string;
   /** An item that is not included stays listed but counts in no figure. */
   included: boolean;
-  /** Each new month starts with a copy of it. */
-  repeats: boolean;
 };
 export type SavedItem = { id: number; version: number };
+
+/** On which days something repeats. A shorter month uses its last day. */
+export type Schedule = {
+  /** Twice a month adds two items to each month. */
+  every: "month" | "half_month" | "year";
+  day: number;
+  /** Only for twice a month. */
+  second_day: number | null;
+  /** Only for every year: 12 is December. */
+  month: number | null;
+};
+/** What repeats. Each month that starts gets its items. */
+export type TemplateFields = Pick<ItemFields, "type" | "name" | "category_id" | "currency_id" | "amount"> & Schedule;
+export type Template = SavedItem & TemplateFields;
 
 type InCurrency = { currency_id: number; currency_code: string };
 
@@ -78,6 +90,7 @@ export type BudgetItem = SavedItem & ItemFields & InCurrency & {
   /** Never below zero. */
   unpaid_amount: string;
   links: ItemLink[];
+  repeats: (Schedule & { template_id: number }) | null;
 };
 
 export type RepeatingItem = InCurrency & Pick<ItemFields, "type" | "name" | "amount" | "expected_date">;
@@ -105,6 +118,8 @@ export type TransactionLinks = {
     month: string;
     amount: string;
   }[];
+  /** The items that more of it can be linked to, as the API decides. A late one is of an earlier month. */
+  linkable_items: { id: number; name: string; month: string; expected_date: string }[];
 };
 
 export type MonthBudget = {

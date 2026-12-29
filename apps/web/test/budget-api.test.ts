@@ -43,7 +43,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const item = { type: "expense", name: "Rent", category_id: 2, currency_id: 1, amount: "8000.50", expected_date: "2027-01-15", included: true, repeats: false } as const;
+const item = { type: "expense", name: "Rent", category_id: 2, currency_id: 1, amount: "8000.50", expected_date: "2027-01-15", included: true } as const;
 const roles = [{ account_id: 4, role: "available" } as const];
 
 it("reads the settings and the month", async () => {
@@ -88,6 +88,26 @@ it("removes an item, which the API answers with no content", async () => {
   expect(sent()).toEqual({ call: "DELETE budget-items/7?expected_version=2", key: null, body: undefined });
 });
 
+const rent = { type: "expense", name: "Rent", category_id: 2, currency_id: 1, amount: "8000.50", every: "half_month", day: 15, second_day: 31, month: null } as const;
+
+it("lists, adds, changes and stops what repeats", async () => {
+  const saved = { id: 3, version: 2 };
+  for (const [run, call, key, body] of [
+    [() => budgetApi.templates(), "GET budget-templates", null, undefined],
+    [() => budgetApi.addTemplate(rent, "key-1"), "POST budget-templates", "key-1", { template: rent }],
+    [() => budgetApi.addTemplate(rent, "key-1", "2027-01"), "POST budget-templates", "key-1", { template: rent, add_to_month: "2027-01" }],
+    [() => budgetApi.changeTemplate(saved, rent), "PATCH budget-templates/3", null, { template: rent, expected_version: 2 }],
+    [() => budgetApi.stopTemplate(saved), "DELETE budget-templates/3?expected_version=2", null, undefined],
+    [() => budgetApi.changeItem(saved, { amount: "5" }, true), "PATCH budget-items/3", null, { amount: "5", expected_version: 2, from_now_on: true }],
+    [() => budgetApi.removeItem(saved, true), "DELETE budget-items/3?expected_version=2&from_now_on=true", null, undefined],
+  ] as const) {
+    backend.mockReset();
+    answer(saved);
+    await run();
+    expect(sent()).toEqual({ call, key, body });
+  }
+});
+
 it("adds and removes a link, and lists what can be linked", async () => {
   answer({ id: 5 }, 201);
   expect(await budgetApi.addLink(7, { transaction_id: 9, amount: "100.50" }, "key-1")).toEqual({ id: 5 });
@@ -102,8 +122,8 @@ it("adds and removes a link, and lists what can be linked", async () => {
   expect(await budgetApi.linkable(7, 40)).toEqual(page);
   expect(sent().call).toBe("GET budget-items/7/linkable-transactions?limit=20&offset=40");
   backend.mockReset();
-  answer({ unlinked_amount: "3", links: [] });
-  expect(await budgetApi.transactionLinks(9)).toEqual({ unlinked_amount: "3", links: [] });
+  answer({ unlinked_amount: "3", links: [], linkable_items: [] });
+  expect(await budgetApi.transactionLinks(9)).toEqual({ unlinked_amount: "3", links: [], linkable_items: [] });
   expect(sent().call).toBe("GET transactions/9/budget-links");
 });
 
@@ -115,7 +135,7 @@ it("passes on the API's refusal", async () => {
 it.each([
   "budget-settings/1", "budgets/january", "budgets/2027-1", "budgets/2027-01/accounts", "budgets/2027-01/accounts/x",
   "budgets/2027-01/items/7", "budgets/2027-01/other", "budget-items", "budget-items/7/other",
-  "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-links/x", "budget-links/5/other", "transactions/9/other", "transactions/9/budget-links/5",
+  "budget-items/7/links/5", "budget-items/x/links", "budget-links", "budget-links/x", "budget-links/5/other", "budget-templates/x", "budget-templates/3/other", "transactions/9/other", "transactions/9/budget-links/5",
 ])("does not let %s through", async (path) => {
   expect((await boundary(`/api/backend/${path}`)).status).toBe(404);
   expect(backend).not.toHaveBeenCalled();

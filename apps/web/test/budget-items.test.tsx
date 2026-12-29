@@ -19,7 +19,7 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 }) }));
 
 const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", category_id: 2, currency_id: 1, currency_code: "MXN",
-  amount: "8000.5", expected_date: "2027-01-15", included: true, repeats: false,
+  amount: "8000.5", expected_date: "2027-01-15", included: true, repeats: null,
   status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000.5", links: [] };
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
@@ -27,6 +27,8 @@ let month: string;
 let currencies: [number, string][];
 const add = vi.fn();
 const change = vi.fn();
+const repeat = vi.fn();
+const monthly = { template_id: 3, every: "month", day: 31, second_day: null, month: null } as const;
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -38,12 +40,17 @@ beforeEach(() => {
     items = [...items, { ...rent, ...json, id: 8, version: 1, currency_code: "MXN" }];
     return { id: 8, version: 1 };
   });
+  repeat.mockReset().mockImplementation(async ({ template }) => {
+    items = [...items, { ...rent, ...template, id: 8, repeats: { ...monthly, ...template } }];
+    return { id: 3, version: 1 };
+  });
   change.mockReset().mockImplementation(async (json: Partial<BudgetItem>) => {
     items = items.map((item) => item.id === 7 ? { ...item, ...json, version: item.version + 1 } : item);
   });
   mocks.request.mockReset().mockImplementation(async () => { items = items.filter((item) => item.id !== 7); });
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { method: string; json: BudgetItem; headers: Record<string, string> }) => {
     if (/^budgets\/.*\/items$/.test(path)) return add(options!.json, options!.headers["Idempotency-Key"]);
+    if (path === "budget-templates") return repeat(options!.json, options!.headers["Idempotency-Key"]);
     if (path === "budget-items/7") return change(options!.json);
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: month };
     // The API's figure, not a sum made by the page.
@@ -72,7 +79,7 @@ async function fillFood() {
   await userEvent.click(await screen.findByRole("gridcell", { name: "20 de enero de 2027" }));
   await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
 }
-const food = { type: "expense", name: "Food", category_id: 2, currency_id: 1, amount: "150.25", expected_date: "2027-01-20", included: true, repeats: false };
+const food = { type: "expense", name: "Food", category_id: 2, currency_id: 1, amount: "150.25", expected_date: "2027-01-20", included: true };
 
 it("lists income and expenses apart, each with its category, date and amount", async () => {
   show();
@@ -95,38 +102,95 @@ it("adds an expense, offering only active categories of its type and days in the
   expect(sessionStorage).toHaveLength(0);
 });
 
-it("marks an item that repeats, until the mark is taken off", async () => {
-  show();
+const planFood = { type: "expense", name: "Food", category_id: 2, currency_id: 1, amount: "150.25" };
+async function fillRepeating() {
   await press("Add expense");
-  await fillFood();
-  await userEvent.click(screen.getByRole("checkbox", { name: "Repeats every month" }));
-  await press("Save");
-  await closed();
-  expect(add.mock.calls).toEqual([[{ ...food, repeats: true }, expect.any(String)]]);
-  expect(await screen.findByText("Repeats")).toBeInTheDocument();
-  cleanup();
-  items = [{ ...rent, repeats: true }];
+  await type(/^Name/, "Food");
+  await userEvent.selectOptions(field(/^Category/), "Housing");
+  await type(/^Amount/, "150.25");
+}
+
+it("adds something that repeats, for this month and the next ones", async () => {
   show();
-  await press("Edit Rent");
-  const box = screen.getByRole("checkbox", { name: "Repeats every month" });
-  expect(box).toBeChecked();
-  await userEvent.click(box);
+  await fillRepeating();
+  await userEvent.selectOptions(field(/^Repeats/), "Every month");
+  // The day takes the place of the date.
+  expect(screen.queryByRole("button", { name: "Choose expected date" })).not.toBeInTheDocument();
+  await userEvent.selectOptions(field(/^Day/), "Last day");
   await press("Save");
   await closed();
-  expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ repeats: false, expected_version: 2 }));
-  await waitFor(() => expect(screen.queryByText("Repeats")).not.toBeInTheDocument());
+  expect(repeat.mock.calls).toEqual([[{ template: { ...planFood, every: "month", day: 31, second_day: null, month: null }, add_to_month: "2027-01" }, expect.any(String)]]);
+  expect(await screen.findByText("Every month")).toBeInTheDocument();
+  expect(add).not.toHaveBeenCalled();
 });
 
-it("says that removing an item that repeats ends it for later months", async () => {
-  items = [{ ...rent, repeats: true }];
+it("asks for two different days, twice a month", async () => {
+  show();
+  await fillRepeating();
+  await userEvent.selectOptions(field(/^Repeats/), "Twice a month");
+  await userEvent.selectOptions(field(/^First day/), "15");
+  expect(within(field(/^Second day/)).queryByRole("option", { name: "15" })).not.toBeInTheDocument();
+  await press("Save");
+  expect(repeat).not.toHaveBeenCalled();
+  await userEvent.selectOptions(field(/^Second day/), "Last day");
+  await press("Save");
+  await closed();
+  expect(repeat.mock.calls[0]![0].template).toMatchObject({ every: "half_month", day: 15, second_day: 31, month: null });
+});
+
+it("says when something yearly comes, when it is not this month", async () => {
+  show();
+  await fillRepeating();
+  await userEvent.selectOptions(field(/^Repeats/), "Every year");
+  await userEvent.selectOptions(field(/^Month/), "diciembre");
+  await userEvent.selectOptions(field(/^Day/), "15");
+  await press("Save");
+  await closed();
+  expect(repeat.mock.calls[0]![0].template).toMatchObject({ every: "year", day: 15, second_day: null, month: 12 });
+  expect(screen.getByText("“Food” was saved. It comes every year in diciembre.")).toBeInTheDocument();
+});
+
+it("retries something that repeats as it was", async () => {
+  repeat.mockRejectedValueOnce(lost());
+  const first = show();
+  await fillRepeating();
+  await userEvent.selectOptions(field(/^Repeats/), "Every month");
+  await userEvent.selectOptions(field(/^Day/), "5");
+  await press("Save");
+  await screen.findByText(/may already be saved/);
+  first.unmount();
+  show();
+  expect(await screen.findByLabelText(/^Day/)).toHaveDisplayValue("5");
+  await press("Retry original request");
+  await closed();
+  expect(repeat.mock.calls[1]).toEqual(repeat.mock.calls[0]);
+});
+
+it("changes an item that repeats for its month only, unless the person chooses otherwise", async () => {
+  items = [{ ...rent, repeats: monthly }];
+  show();
+  await press("Edit Rent");
+  expect(screen.queryByLabelText(/^Repeats/)).not.toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Only enero de 2027" })).toBeChecked();
+  await type(/^Amount/, "9000");
+  await press("Save");
+  await closed();
+  expect(change.mock.calls[0]![0]).not.toHaveProperty("from_now_on");
+  await ready("Edit Rent");
+  await press("Edit Rent");
+  await userEvent.click(screen.getByRole("radio", { name: "From now on" }));
+  await press("Save");
+  await closed();
+  expect(change.mock.calls[1]![0]).toMatchObject({ amount: "9000", expected_version: 3, from_now_on: true });
+});
+
+it.each([["Only this month", ""], ["From now on", "&from_now_on=true"]])("removes an item that repeats: %s", async (choice, query) => {
+  items = [{ ...rent, repeats: monthly }];
   show();
   await press("Remove Rent");
-  expect(within(await screen.findByRole("dialog")).getByText(/later months will not get a copy/)).toBeInTheDocument();
-  cleanup();
-  items = [rent];
-  show();
-  await press("Remove Rent");
-  expect(within(await screen.findByRole("dialog")).queryByText(/later months/)).not.toBeInTheDocument();
+  await press(choice);
+  await closed();
+  expect(mocks.request.mock.calls).toEqual([[`budget-items/7?expected_version=2${query}`, { method: "DELETE" }]]);
 });
 
 it("does not send an incomplete item or an amount the currency cannot have", async () => {
@@ -258,12 +322,13 @@ it("still adds an item when the browser blocks its storage for the currency", as
 it("edits an item from the version that was opened", async () => {
   show();
   await press("Edit Rent");
+  expect(screen.queryByRole("radio", { name: "From now on" })).not.toBeInTheDocument();
   expect(field(/^Amount/)).toHaveValue("8000.5");
   await type(/^Amount/, "9000");
   await press("Save");
   await closed();
-  const { type: kind, name, category_id, currency_id, expected_date, included, repeats } = rent;
-  expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, repeats, amount: "9000", expected_version: 2 }]]);
+  const { type: kind, name, category_id, currency_id, expected_date, included } = rent;
+  expect(change.mock.calls).toEqual([[{ type: kind, name, category_id, currency_id, expected_date, included, amount: "9000", expected_version: 2 }]]);
   expect(await screen.findByText(/MXN.9,000\.00/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Edit Rent" })).toHaveFocus();
 });
