@@ -12,6 +12,7 @@ const refusals: Record<string, string> = {
   budget_link_mismatch: "The item or the transaction changed, and they no longer have the same type and currency. The current values are shown.",
   budget_link_too_large: "The transaction does not have that much left to link. The current values are shown. Try again.",
   budget_has_links: "Unlink this item’s transactions before changing its type or currency.",
+  budget_item_does_not_repeat: "This no longer repeats, so your change was not saved. The current values are shown.",
   not_found: "Something you chose is no longer available, so your change was not saved. The current values are shown.",
 };
 
