@@ -41,7 +41,7 @@ Each step is its own PR, built on the one before. The first is built on slice 2'
 
 - [x] Step 1 (December 29, 2026)
 - [x] Step 2 (December 29, 2026)
-- [ ] Step 3
+- [x] Step 3 (December 29, 2026)
 
 ## Surprises & Discoveries
 
