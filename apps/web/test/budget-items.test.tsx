@@ -19,7 +19,8 @@ vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
 }) }));
 
 const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", category_id: 2, currency_id: 1, currency_code: "MXN",
-  amount: "8000.5", expected_date: "2027-01-15", included: true };
+  amount: "8000.5", expected_date: "2027-01-15", included: true,
+  status: "unpaid", linked_amount: "0", on_card_amount: "0", unpaid_amount: "8000.5", links: [] };
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
 let month: string;
@@ -34,7 +35,7 @@ beforeEach(() => {
   items = [rent];
   month = "2027-01";
   add.mockReset().mockImplementation(async (json: BudgetItem) => {
-    items = [...items, { ...json, id: 8, version: 1, currency_code: "MXN" }];
+    items = [...items, { ...rent, ...json, id: 8, version: 1, currency_code: "MXN" }];
     return { id: 8, version: 1 };
   });
   change.mockReset().mockImplementation(async (json: Partial<BudgetItem>) => {
@@ -47,7 +48,7 @@ beforeEach(() => {
     if (path === "budget-settings") return { setup_required: false, timezone: "America/Mexico_City", current_month: month };
     // The API's figure, not a sum made by the page.
     const figures = currencies.map(([currency_id, currency_code]) => ({ currency_id, currency_code, projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
-      reserve: "2", income_expected: "3", planned_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }));
+      reserve: "2", income_expected: "3", planned_expenses: "4", unpaid_expenses: "4", card_payments_due: "5", remaining_commitments: "6" }));
     return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items } satisfies MonthBudget;
   });
 });
