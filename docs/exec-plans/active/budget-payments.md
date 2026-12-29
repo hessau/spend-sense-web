@@ -43,7 +43,7 @@ Each step is its own PR, built on the one before. The API's PRs merge and deploy
 - [x] Step 1 (December 28, 2026)
 - [x] Step 2 (December 28, 2026)
 - [x] Step 3 (December 28, 2026)
-- [ ] Step 4
+- [x] Step 4 (December 28, 2026)
 - [ ] Step 5
 
 ## Surprises & Discoveries
