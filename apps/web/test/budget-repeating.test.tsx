@@ -55,6 +55,21 @@ it("lists what repeats and when", async () => {
   expect(screen.getByText(/count from the next month you start/)).toBeInTheDocument();
 });
 
+it("says to set up the budget first", async () => {
+  mocks.data.mockImplementationOnce(async () => { throw new ApiError(409, { code: "budget_setup_required" }); });
+  show();
+  expect(await screen.findByText(/Set up your budget first/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Back to this month" })).toHaveAttribute("href", "/budgets");
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+
+it("offers to try again when the list cannot be loaded", async () => {
+  mocks.data.mockImplementationOnce(async () => { throw new ApiError(500, { code: "internal_error" }); });
+  show();
+  await press("Try again");
+  expect(await screen.findByRole("heading", { name: "Rent" })).toBeInTheDocument();
+});
+
 it("adds something for the months to come only", async () => {
   show();
   await press("Add repeating item");
