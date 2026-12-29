@@ -98,7 +98,7 @@ function PlanPurchase({ currentMonth }: { currentMonth: string }) {
                 {cards.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </Field>
               {card ? <DatePicker label="Purchase date" required value={date} onChange={(value) => { setDate(value); changed(); }} disabled={busy}
-                min={today} max={`${Number(today.slice(0, 4)) + 1}${today.slice(4)}`} />
+                min={today} max={`${Number(today.slice(0, 4)) + purchaseLimits.monthsAhead / 12}${today.slice(4)}`} />
               : <Field select label="First payment" name="first_month" value={firstMonth} slotProps={native} onChange={change(setFirstMonth)}>
                 {monthsFrom(currentMonth, purchaseLimits.monthsAhead + 1).map((month) => <option key={month} value={month}>{format.month(month)}</option>)}
               </Field>}

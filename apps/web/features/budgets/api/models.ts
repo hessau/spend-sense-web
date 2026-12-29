@@ -84,7 +84,7 @@ export type Purchase = { currency_id: number; amount: string; payments: number }
   | { card: { account_id: number; purchase_date: string } }
 );
 /** The API's limits, for a form that offers only what it accepts. A test compares them with its contract. */
-export const purchaseLimits = { payments: 24, monthsAhead: 12 } as const;
+export const purchaseLimits = { payments: 24, monthsAhead: 24 } as const;
 export type PurchasePreview = InCurrency & Gaps & {
   /** That of the worst month. */
   health: Health;

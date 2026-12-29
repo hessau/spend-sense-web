@@ -10485,7 +10485,7 @@
           },
           "purchase_date": {
             "type": "string",
-            "description": "From today to 12 months from now, as YYYY-MM-DD.",
+            "description": "From today to 24 months from now, as YYYY-MM-DD.",
             "example": "2027-01-15"
           }
         },
@@ -10548,7 +10548,7 @@
               "string",
               "null"
             ],
-            "description": "To pay with cash or a debit card: the month of the first payment, as YYYY-MM. The current one\nor one of the next 12. Send this or card.",
+            "description": "To pay with cash or a debit card: the month of the first payment, as YYYY-MM. The current one\nor one of the next 24. Send this or card.",
             "example": "2027-01"
           },
           "payments": {

@@ -8,6 +8,7 @@ import { recordHref } from "../../../lib/planned-item";
 import { budgetApi } from "../api/budget-api";
 import type { BudgetItem, ItemFields, ItemLink, ItemType, MonthBudget, NewLink, TemplateFields } from "../api/models";
 import { askedExpense, forgetAskedExpense } from "../logic/asked-expense";
+import { carryOver } from "../logic/carry-over";
 import { rhythms, useBudgetFormat } from "../logic/format";
 import { itemNames } from "../logic/item-names";
 import { keepCurrency } from "../logic/last-currency";
@@ -93,8 +94,8 @@ export function Items({ budget, stale, change, finish }: {
     linking.clear();
     setLinked(item);
   }
-  async function carryOver(items: BudgetItem[]) {
-    const result = await change.run(() => budgetApi.carryOver(budget.month, items));
+  async function carry(items: BudgetItem[]) {
+    const result = await change.run(() => carryOver(budget.month, items));
     // The button can go away with the items, which are now in the lists above.
     if (result === "saved") headings.current[items[0]!.type]?.focus();
   }
@@ -171,7 +172,7 @@ export function Items({ budget, stale, change, finish }: {
           </Panel>
         );
       })}
-      <Unfinished items={budget.unfinished_items} accounts={budget.accounts} action={action} onLink={openLink} onCarry={(items) => void carryOver(items)} onUnlink={askUnlink} />
+      <Unfinished items={budget.unfinished_items} accounts={budget.accounts} action={action} onLink={openLink} onCarry={(items) => void carry(items)} onUnlink={askUnlink} />
       {add ? <ItemDialog kind="new" month={adding.original?.month ?? budget.month} title={lists.find(({ type }) => type === add)!.add} type={add}
         values={added ? { ...added, schedule: adding.original?.template } : wanted} currency={currency}
         busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={closeAdd}
