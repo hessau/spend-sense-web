@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { Empty, ErrorNotice, Panel, useResource } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
 import { budgetApi } from "../api/budget-api";
@@ -15,18 +15,25 @@ import { ItemDialog } from "./item-dialog";
 import { OtherPage } from "./other-page";
 import { Question, type Asked } from "./question";
 
-/** What each new month gets. Changes here leave the current month as it is. */
+/** The current month only when it is started: until then, the next one to start is that one. */
+async function load() {
+  const [templates, { current_month }] = await Promise.all([budgetApi.templates(), budgetApi.settings()]);
+  const month = current_month ? await budgetApi.month(current_month) : undefined;
+  return { templates, month: month?.saved ? month.month : undefined };
+}
+
+/** What each new month gets. Only something new can also enter the current month. */
 export function RepeatingScreen() {
-  const templates = useResource(budgetApi.templates, [], [], true);
+  const repeating = useResource(load, [], [], true);
   return (
-    <OtherPage title="Repeating items" error={templates.error} reload={templates.reload}
+    <OtherPage title="Repeating items" error={repeating.error} reload={repeating.reload}
       description="What each new month starts with. Changes here count from the next month you start: what is already planned stays as it is.">
-      {templates.value ? <Templates templates={templates.value} stale={templates.stale} reload={templates.reload} /> : null}
+      {repeating.value ? <Templates {...repeating.value} stale={repeating.stale} reload={repeating.reload} /> : null}
     </OtherPage>
   );
 }
 
-function Templates({ templates, stale, reload }: { templates: Template[]; stale: boolean; reload: () => void }) {
+function Templates({ templates, month, stale, reload }: { templates: Template[]; month?: string; stale: boolean; reload: () => void }) {
   const { currencies, categories, userId } = useFinance();
   const format = useBudgetFormat();
   const [notice, setNotice] = useState<unknown>();
@@ -35,15 +42,25 @@ function Templates({ templates, stale, reload }: { templates: Template[]; stale:
   const [problem, setProblem] = useState<unknown>();
   const [question, setQuestion] = useState<Asked>();
   const heading = useRef<HTMLHeadingElement>(null);
-  function finish(error?: unknown) {
+  const [news, setNews] = useState<string>();
+  function finish(error?: unknown, news?: string) {
+    setNews(news);
     setNotice(error ? explain(error) : undefined);
     reload();
   }
   const change = useChange(finish);
-  const adding = useCreate<TemplateFields>("budget:template", (template, key) => budgetApi.addTemplate(template, key), (error) => {
+  // Kept with the template, so that a lost answer is retried exactly as it was sent.
+  type Addition = { template: TemplateFields; month?: string };
+  const sent = useRef<Addition>(undefined);
+  const adding = useCreate<Addition>("budget:template", (addition, key) => {
+    sent.current = addition;
+    return budgetApi.addTemplate(addition.template, key, addition.month);
+  }, (error) => {
     setAsked(false);
-    finish(error);
+    const { template, month: added } = sent.current!;
+    finish(error, !error && added ? `“${template.name}” repeats from now on, and is also in ${format.month(added)}.` : undefined);
   });
+  const original = adding.original?.template;
   const disabled = stale || change.busy;
   // Unlike `disabled`, this keeps the focus on the button while the current values load.
   const action = (run: () => void) => ({
@@ -69,6 +86,7 @@ function Templates({ templates, stale, reload }: { templates: Template[]; stale:
           <Button variant="outlined" {...action(() => { adding.clear(); setAsked(true); })}>Add repeating item</Button>
         </Stack>
         <ErrorNotice error={notice} />
+        {news ? <Alert severity="info">{news}</Alert> : null}
         {templates.length ? null : <Empty>Nothing repeats yet. Add your rent or salary once, and each new month will have it.</Empty>}
         {templates.map((template) => {
           const currency = currencies.find(({ id }) => id === template.currency_id);
@@ -94,10 +112,15 @@ function Templates({ templates, stale, reload }: { templates: Template[]; stale:
           );
         })}
       </Stack>
-      {asked || adding.original ? <ItemDialog kind="template" title="Add repeating item" type={adding.original?.type ?? "expense"}
-        values={adding.original && { ...adding.original, schedule: adding.original }}
+      {asked || adding.original ? <ItemDialog kind="template" title="Add repeating item" type={original?.type ?? "expense"}
+        addTo={adding.original ? adding.original.month : month} wasAddedTo={adding.original?.month ? true : undefined}
+        values={original && { ...original, schedule: original }}
         busy={adding.busy} locked={!!adding.original} error={adding.error} onClose={() => setAsked(false)}
-        onSubmit={(fields, { schedule }) => { setAsked(true); keepCurrency(userId, fields.currency_id); void adding.submit({ ...fields, ...schedule! }); }} /> : null}
+        onSubmit={(fields, { schedule }, _, thisMonth) => {
+          setAsked(true);
+          keepCurrency(userId, fields.currency_id);
+          void adding.submit({ template: { ...fields, ...schedule! }, ...(thisMonth && month ? { month } : {}) });
+        }} /> : null}
       {edit ? <ItemDialog kind="template" title={`Edit ${edit.name}`} type={edit.type} values={{ ...edit, schedule: edit }}
         busy={change.busy} error={problem} onClose={() => setEdit(undefined)}
         onSubmit={(fields, { schedule }) => void saveEdit(edit, { ...fields, ...schedule! })} /> : null}
