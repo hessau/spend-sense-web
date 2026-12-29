@@ -101,6 +101,8 @@ export type TransactionLinks = {
     month: string;
     amount: string;
   }[];
+  /** The items that more of it can be linked to, as the API decides. A late one is of an earlier month. */
+  linkable_items: { id: number; name: string; month: string; expected_date: string }[];
 };
 
 export type MonthBudget = {

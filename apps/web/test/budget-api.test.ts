@@ -102,8 +102,8 @@ it("adds and removes a link, and lists what can be linked", async () => {
   expect(await budgetApi.linkable(7, 40)).toEqual(page);
   expect(sent().call).toBe("GET budget-items/7/linkable-transactions?limit=20&offset=40");
   backend.mockReset();
-  answer({ unlinked_amount: "3", links: [] });
-  expect(await budgetApi.transactionLinks(9)).toEqual({ unlinked_amount: "3", links: [] });
+  answer({ unlinked_amount: "3", links: [], linkable_items: [] });
+  expect(await budgetApi.transactionLinks(9)).toEqual({ unlinked_amount: "3", links: [], linkable_items: [] });
   expect(sent().call).toBe("GET transactions/9/budget-links");
 });
 
