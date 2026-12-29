@@ -159,6 +159,7 @@ test("pays a planned expense with a new transaction, then moves the link", async
 
     await payments.getByRole("link", { name }).click();
     await page.getByRole("button", { name: `Unlink ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Unlink" }).click();
     await expect(page.getByText("Not linked to a planned item.")).toBeVisible();
     expect(await saved()).toEqual({ status: "unpaid", linked: 0, unpaid: 1200 });
 
