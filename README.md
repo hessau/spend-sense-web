@@ -86,7 +86,7 @@ Development commands: `pnpm dev:web`, `pnpm dev:storybook`, or `pnpm dev` for bo
 
 ## End-to-end tests
 
-Playwright scenarios cover anonymous access plus authenticated onboarding, account creation, expense editing/deletion with balance reconciliation, and whole-transfer deletion. Desktop and compact projects are configured. Authenticated scenarios deliberately require a dedicated test backend and explicit write opt-in.
+Playwright scenarios cover anonymous access plus authenticated onboarding, account creation, expense editing/deletion with balance reconciliation, and whole-transfer deletion. Desktop and compact projects are configured. They run against their own copy of the app and the API by default. Testing an app that is already running needs a dedicated test backend and an explicit opt-in to writing.
 
 ### Run them
 
