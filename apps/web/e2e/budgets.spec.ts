@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { BudgetSettings, MonthBudget } from "../features/budgets/api/models";
 import type { AccountResponse, AccountType, Category, Currency } from "../lib/api/models";
+import { fitsTheScreen } from "./support/test";
 
 const origin = process.env.SPENDSENSE_E2E_BASE_URL || "http://localhost:3000";
 const state = process.env.SPENDSENSE_E2E_STORAGE_STATE;
@@ -117,7 +118,7 @@ test("starts the month, then adds, excludes, edits and removes an expense", asyn
     await expect(listed).toHaveCount(0);
     await shows(undefined);
     // On a phone too, nothing is wider than the screen.
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await fitsTheScreen(page);
   } finally {
     await api(page, `accounts/${account.id}/close`, {});
   }
@@ -184,7 +185,7 @@ test("pays a planned expense with a new transaction, then moves the link", async
     await dialog.getByRole("button", { name: "Link", exact: true }).click();
     await expect(payments).toContainText("Final payment");
     expect(await saved()).toEqual({ status: "paid", linked: 500, unpaid: 0 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await fitsTheScreen(page);
 
     await page.getByRole("button", { name: `Remove ${name}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
@@ -197,7 +198,7 @@ test("pays a planned expense with a new transaction, then moves the link", async
 test("looks at the months around this one and plans a purchase", async ({ page }) => {
   test.slow();
   const { account, currency } = await newAccount(page);
-  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const fits = () => fitsTheScreen(page);
   try {
     await openMonth(page, account);
     await page.getByRole("link", { name: "Next months" }).click();

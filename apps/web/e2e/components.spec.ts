@@ -1,6 +1,7 @@
 // Opens every Storybook story in a real browser, at the width of the project that runs it.
 // It needs no sign-in and no API, so it runs on any computer.
 import { expect, test } from "@playwright/test";
+import { extraWidth } from "./support/test";
 
 type Entry = { id: string; title: string; name: string; type: string };
 
@@ -22,8 +23,8 @@ test("every story renders without errors and fits the screen", async ({ page, re
     await page.goto(`/iframe.html?id=${entry.id}&viewMode=story`);
     await expect(page.locator("#storybook-root > *").first(), `${story} rendered nothing`).toBeVisible();
     if (await page.locator("body.sb-show-errordisplay").count()) problems.push(`${story}: Storybook shows its error screen`);
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    if (extra > 1) problems.push(`${story}: ${extra}px wider than the screen`);
+    const extra = await extraWidth(page);
+    if (extra > 0) problems.push(`${story}: ${extra}px wider than the screen`);
   }
   expect(problems).toEqual([]);
 });

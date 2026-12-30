@@ -17,8 +17,10 @@ export const test = base.extend<{ newUser: void }>({
 });
 export { expect };
 
+/** How many pixels the page is wider than the screen. */
+export const extraWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 /** Fails when the page scrolls sideways. */
 export async function fitsTheScreen(page: Page) {
-  const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(extra, "pixels wider than the screen").toBeLessThanOrEqual(1);
+  expect(await extraWidth(page), "pixels wider than the screen").toBeLessThanOrEqual(0);
 }
