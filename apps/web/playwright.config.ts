@@ -50,7 +50,8 @@ function chooseProjects(): PlaywrightTestConfig["projects"] {
   return [
     ...(hasApi ? [users] : []),
     { name: "desktop", testIgnore, use: desktop, dependencies },
-    { name: "mobile", testIgnore, use: mobile, dependencies },
+    // Onboarding needs a new user each time, so it runs once, on desktop.
+    { name: "mobile", testIgnore, grepInvert: /first-user onboarding/, use: mobile, dependencies },
     ...(managed
       ? [
           { name: "components-desktop", testMatch: components, use: { ...desktop, baseURL: stack.storybookURL } },
