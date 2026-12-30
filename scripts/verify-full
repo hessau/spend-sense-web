@@ -20,15 +20,17 @@ step "Fast checks" ./scripts/verify
 step "Production build" pnpm build
 step "Storybook build" pnpm build:storybook
 
-if [ -n "${SPENDSENSE_E2E_STORAGE_STATE:-}" ] && [ "${SPENDSENSE_E2E_ALLOW_WRITES:-}" = 1 ]; then
-  results=$(mktemp)
-  browser_tests() { pnpm --filter @spendsense/web test:e2e 2>&1 | tee "$results"; return "${PIPESTATUS[0]}"; }
-  step "Browser tests" browser_tests
-  skipped=$(grep -oE '[0-9]+ skipped' "$results" | tail -n 1 || true)
-  rm -f "$results"
-  if [ -n "$skipped" ]; then skip "Some browser tests" "$skipped; they need more test data (see End-to-end tests in README.md)"; fi
-else
-  skip "Browser tests" "they need a running API and a signed-in test user (see End-to-end tests in README.md)"
+# Playwright starts the app and the API itself, and says what is missing when it cannot.
+results=$(mktemp)
+browser_tests() { pnpm --filter @spendsense/web test:e2e 2>&1 | tee "$results"; return "${PIPESTATUS[0]}"; }
+step "Browser tests" browser_tests
+missing=$(sed -n 's/.*Tests that need the API will not run here\. Missing: //p' "$results" | head -n 1)
+skipped=$(grep -oE '[0-9]+ skipped' "$results" | tail -n 1 || true)
+rm -f "$results"
+if [ -n "$missing" ]; then
+  skip "Browser tests that need the API" "missing: $missing See End-to-end tests in README.md"
+elif [ -n "$skipped" ]; then
+  skip "Some browser tests" "$skipped; they need more test data (see End-to-end tests in README.md)"
 fi
 
 limit=$(./scripts/pr-size --limit)

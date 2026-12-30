@@ -36,3 +36,7 @@ Thumbs.db
 apps/web/.auth/
 apps/web/test-results/
 apps/web/playwright-report/
+
+# Temporary tests written while exploring, and the reports of test runs
+apps/web/e2e/explore/
+test-runs/

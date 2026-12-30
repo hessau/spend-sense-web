@@ -45,7 +45,7 @@ The stop conditions in "Long runs" still apply. As nobody can answer, leave that
 
 Run `./scripts/verify`. It checks typos, ESLint, TypeScript and the unit tests, and says how to fix what failed. It also runs before every push; never skip it with `git push --no-verify`. In a new clone, run `./scripts/setup-hooks` once.
 
-The Playwright tests in `apps/web/e2e` are separate. They need a running app and a test user; see the README.
+The Playwright tests in `apps/web/e2e` are separate. They start the app and the real API by themselves, with a made-up sign-in, and `./scripts/verify-full` runs them; see the README.
 
 Report what you ran and the result. Do not say something works if you did not run it.
 
