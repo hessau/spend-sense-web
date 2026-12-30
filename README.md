@@ -88,7 +88,51 @@ Development commands: `pnpm dev:web`, `pnpm dev:storybook`, or `pnpm dev` for bo
 
 Playwright scenarios cover anonymous access plus authenticated onboarding, account creation, expense editing/deletion with balance reconciliation, and whole-transfer deletion. Desktop and compact projects are configured. Authenticated scenarios deliberately require a dedicated test backend and explicit write opt-in.
 
-After configuring Auth0 and starting the app, create a test session locally:
+### Run them
+
+```bash
+cd apps/web
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Playwright builds the app and starts it with the real API, so a development server on port 3000 can stay running. The database is `spendsense_e2e`, which is emptied on every start; no other database is touched. **Only the sign-in is made up**, so no Auth0 account is needed.
+
+This needs the API project beside this one (or `SPENDSENSE_API_DIR`), Rust, Docker and `openssl`. The first run also builds the API, which takes some minutes. The output says what is missing; without the API, only the signed-out checks and `components.spec.ts` (every Storybook story) run.
+
+| Port | What runs there |
+| --- | --- |
+| 3100 | The app |
+| 3102 | The API |
+| 3103 | The stand-in for Auth0 |
+| 6106 | Storybook |
+
+- `SPENDSENSE_E2E_HOLD=1 pnpm exec playwright test --project=hold` keeps all of it running for exploring, until you run `touch .auth/stop`. `SPENDSENSE_E2E_REUSE=1 pnpm exec playwright test` then runs only the temporary tests in `e2e/explore/` against it. Every other run refuses a port that is taken.
+- Everything listens on this computer only, also on a server.
+- The HTML report is in `test-runs/playwright-report/`, and the API's log in `test-runs/api.log`.
+
+### How the made-up sign-in stays safe
+
+Neither the app nor the API has a test mode or a way around the sign-in, so there is nothing to switch off in production. Both check sessions and tokens as always. The tests only give them other settings:
+
+- **The app** gets an invented Auth0 secret, and `e2e/support/users.ts` makes session cookies with it. No other copy of the app accepts them.
+- **The API** gets a stand-in for Auth0 as its issuer (`e2e/support/issuer.mjs`), with a signing key made on every start. It still checks the signature, issuer, audience and expiry of every token.
+- The API only talks to an issuer over HTTPS. `e2e/support/start-api.sh` builds its unchanged code with one more feature of its HTTP library, so that this copy can trust the stand-in's certificate. The copy is in `target/e2e`, apart from normal builds, which ignore that setting.
+
+Keep it that way: never add a bypass to `apps/web/lib/auth`, `proxy.ts`, `app/api` or the API for a test.
+
+### Test the real Auth0 sign-in
+
+In `apps/web`, `SPENDSENSE_E2E_AUTH0=1 pnpm test:e2e` signs a test user in on Auth0's own login page and takes it through onboarding. It needs Auth0 settings in `apps/web/.env.local` and in the API's `.env`, `http://localhost:3100/auth/callback` as an allowed callback URL and `http://localhost:3100` as an allowed logout URL in Auth0, and a test user in `apps/web/.env.e2e`:
+
+```dotenv
+E2E_USER_EMAIL=...
+E2E_USER_PASSWORD=...
+```
+
+### Test an app that is already running
+
+Set `SPENDSENSE_E2E_BASE_URL`, and Playwright starts nothing. After configuring Auth0 and starting the app, create a test session locally:
 
 ```bash
 cd apps/web
@@ -100,7 +144,7 @@ pnpm exec playwright codegen --save-storage=.auth/complete.json http://localhost
 Log in as a **test user**, complete its profile, then close the codegen browser. Keep the ignored session file private. To run finance tests:
 
 ```bash
-SPENDSENSE_E2E_STORAGE_STATE=.auth/complete.json SPENDSENSE_E2E_ALLOW_WRITES=1 pnpm test:e2e
+SPENDSENSE_E2E_BASE_URL=http://localhost:3000 SPENDSENSE_E2E_STORAGE_STATE=.auth/complete.json SPENDSENSE_E2E_ALLOW_WRITES=1 pnpm test:e2e
 ```
 
 The budget test (`budgets.spec.ts`) uses the same session. It sets budgets up, starts the month or continues in it, depending on where that user is, and can run again. It also records and links payments for a planned item. It can run at the same time as the other tests, with the same user.

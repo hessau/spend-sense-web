@@ -222,10 +222,10 @@ test.describe("first-user onboarding", () => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/onboarding$/);
     await page
-      .getByLabel("Username", { exact: true })
+      .getByRole("textbox", { name: "Username", exact: true })
       .fill(`e2e_${Date.now()}`);
-    await page.getByLabel("First name", { exact: true }).fill("Test");
-    await page.getByLabel("Last name", { exact: true }).fill("User");
+    await page.getByRole("textbox", { name: "First name", exact: true }).fill("Test");
+    await page.getByRole("textbox", { name: "Last name", exact: true }).fill("User");
     await page
       .getByRole("button", { name: "Complete profile", exact: true })
       .click();
@@ -236,11 +236,14 @@ test.describe("first-user onboarding", () => {
       }),
     ).toBeVisible();
     await page
-      .getByLabel("Account name", { exact: true })
+      .getByRole("textbox", { name: "Account name", exact: true })
       .fill(name("onboarding"));
-    await page
-      .getByRole("button", { name: "Save account", exact: true })
-      .click();
+    const next = page.getByRole("button", { name: "Continue", exact: true });
+    await next.click();
+    await expect(page.getByRole("heading", { name: "Currencies and opening balances", exact: true })).toBeVisible();
+    await next.click();
+    await expect(page.getByRole("heading", { name: "Review your account", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(
       page.getByRole("heading", { name: "Dashboard", exact: true }),
