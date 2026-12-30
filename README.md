@@ -110,6 +110,7 @@ This needs the API project beside this one (or `SPENDSENSE_API_DIR`), Rust, Dock
 - `SPENDSENSE_E2E_HOLD=1 pnpm exec playwright test --project=hold` keeps all of it running for exploring, until you run `touch .auth/stop`. `SPENDSENSE_E2E_REUSE=1 pnpm exec playwright test` then runs only the temporary tests in `e2e/explore/` against it. Every other run refuses a port that is taken.
 - Everything listens on this computer only, also on a server.
 - The HTML report is in `test-runs/playwright-report/`, and the API's log in `test-runs/api.log`.
+- `/test-app` in Claude Code runs all of this against [the test charter](docs/validation/test-charter.md) and writes a report.
 
 ### How the made-up sign-in stays safe
 
@@ -119,7 +120,7 @@ Neither the app nor the API has a test mode or a way around the sign-in, so ther
 - **The API** gets a stand-in for Auth0 as its issuer (`e2e/support/issuer.mjs`), with a signing key made on every start. It still checks the signature, issuer, audience and expiry of every token.
 - The API only talks to an issuer over HTTPS. `e2e/support/start-api.sh` builds its unchanged code with one more feature of its HTTP library, so that this copy can trust the stand-in's certificate. The copy is in `target/e2e`, apart from normal builds, which ignore that setting.
 
-Keep it that way: never add a bypass to `apps/web/lib/auth`, `proxy.ts`, `app/api` or the API for a test.
+Keep it that way: never add a bypass to `apps/web/lib/auth`, `proxy.ts`, `app/api` or the API for a test. `problems.spec.ts` makes up single failures, such as a lost answer, because they cannot be caused on demand; every other answer comes from the API.
 
 ### Test the real Auth0 sign-in
 
