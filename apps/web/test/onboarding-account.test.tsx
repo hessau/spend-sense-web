@@ -59,6 +59,8 @@ it("preserves the card branch through Back and a visit to the cash branch", asyn
   await userEvent.click(screen.getByRole("button", { name: "Back" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "1");
   await next();
+  // No currency is chosen for the person.
+  await userEvent.click(screen.getByRole("checkbox", { name: /MXN/ }));
   fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "-125.50" } });
   await userEvent.click(screen.getByRole("button", { name: "Back" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "3");
@@ -69,6 +71,8 @@ it("preserves the card branch through Back and a visit to the cash branch", asyn
 });
 it("preserves the cash branch through Back and a visit to the card branch", async () => {
   show(); await details(); await next();
+  // No currency is chosen for the person.
+  await userEvent.click(screen.getByRole("checkbox", { name: /MXN/ }));
   fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "-125.50" } });
   await userEvent.click(screen.getByRole("button", { name: "Back" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: /Account type/ }), "3");
@@ -85,6 +89,8 @@ it("reviews exact cash balances and only creates after final confirmation", asyn
   await userEvent.type(screen.getByRole("textbox", { name: /Account name/ }), "Everyday");
   await userEvent.type(screen.getByRole("textbox", { name: /Alias/ }), "Personal");
   await next();
+  // No currency is chosen for the person.
+  await userEvent.click(screen.getByRole("checkbox", { name: /MXN/ }));
   fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "-125.50" } });
   await next();
   expect(screen.getByRole("heading", { name: "Review your account" })).toBeInTheDocument();
@@ -146,4 +152,20 @@ it("does not continue to the review while the payment dates are unknown", async 
   expect(screen.getByText(/payment dates could not be loaded/)).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Review your account" })).not.toBeInTheDocument();
   expect(mocks.data).not.toHaveBeenCalled();
+});
+
+it("chooses no currency for the person, and says which opening balance is wrong", async () => {
+  show(); await details(); await next();
+  expect(screen.getByRole("checkbox", { name: /MXN/ })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: /USD/ })).not.toBeChecked();
+  await next();
+  expect(await screen.findByText("Choose at least one currency and one primary currency.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("checkbox", { name: /USD/ }));
+  await userEvent.click(screen.getByRole("checkbox", { name: /MXN/ }));
+  expect(screen.getByRole("combobox", { name: /Primary currency/ })).toHaveTextContent("USD");
+  fireEvent.change(screen.getByRole("textbox", { name: /MXN opening balance/ }), { target: { value: "1,000.00" } });
+  await next();
+  expect(screen.getByRole("textbox", { name: /MXN opening balance/ })).toBeInvalid();
+  expect(screen.getByRole("textbox", { name: /USD opening balance/ })).toBeValid();
+  expect(screen.getAllByText(/no commas or spaces/).length).toBeGreaterThan(0);
 });

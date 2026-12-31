@@ -344,7 +344,8 @@ export function TransactionForm({
     Number(params.get("account_id")) ||
     fitting.find((a) => planned?.accounts.includes(a.id))?.id ||
     fitting[0]?.id ||
-    available[0]?.id ||
+    // The same list the Account select shows below.
+    (planned ? available.filter(fitsPlanned) : available)[0]?.id ||
     0;
   const [type, setType] = useState<string>(
     initial?.type || params.get("type") || "expense",

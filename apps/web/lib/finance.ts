@@ -1,3 +1,4 @@
+import { ApiError } from "./api/client";
 export function validAmount(value: string, decimals: number, positive = true) {
   if (!/^-?\d+(\.\d+)?$/.test(value)) return false;
   if ((value.split(".")[1]?.length || 0) > decimals) return false;
@@ -90,4 +91,25 @@ export function isLower(amount: string, than: string) {
   };
   const [a, b] = [units(amount), units(than)];
   return a !== undefined && b !== undefined && a > 0 && a < b;
+}
+/** Marks each opening balance that is not written as a plain amount, so the form can say which. */
+export function openingBalanceErrors(
+  positions: Array<{ currency_id: number; opening_balance: string }>,
+  currencies: Array<{ id: number; decimal_places: number }>,
+) {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const position of positions) {
+    const decimals = currencies.find((c) => c.id === position.currency_id)?.decimal_places ?? 2;
+    if (!validAmount(position.opening_balance, decimals, false))
+      fieldErrors[`opening_${position.currency_id}`] = [
+        `Use only digits, with at most ${decimals} decimal places and no commas or spaces, such as 1500.25 or -20.`,
+      ];
+  }
+  return Object.keys(fieldErrors).length
+    ? new ApiError(0, { code: "form_validation", message: "Check the opening balances marked below.", fieldErrors })
+    : undefined;
+}
+/** The account type a new account starts with: an everyday one, before savings. */
+export function firstCashType(types: Array<{ id: number; category: string }>) {
+  return (types.find((t) => t.category === "transactional") ?? types.find((t) => t.category === "savings"))?.id || 0;
 }
