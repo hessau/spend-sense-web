@@ -24,6 +24,9 @@ export function localDateTime(iso?: string) {
     .toISOString()
     .slice(0, 16);
 }
+/** A period whose last day is before its first. Both are YYYY-MM-DD, which compare as text. */
+export const endsBeforeStart = (from: string, to: string) => !!from && !!to && to < from;
+export const backwardsPeriod = "Choose a day on or after the From date.";
 export function dateQuery(from: string, to: string) {
   const query = new URLSearchParams();
   if (from) query.set("from", new Date(`${from}T00:00:00`).toISOString());

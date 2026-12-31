@@ -360,6 +360,7 @@ function TransferEditor({
               <TextField
                 label="Description (optional)"
                 name="description"
+                slotProps={{ htmlInput: { maxLength: 300 } }}
                 defaultValue={initial?.description}
               />
               <TextField
