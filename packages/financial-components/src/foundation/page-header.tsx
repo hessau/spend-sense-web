@@ -25,11 +25,11 @@ export function PageHeader({ title, description, eyebrow, actions }: PageHeaderP
             {eyebrow}
           </Typography>
         ) : null}
-        <Typography component="h1" variant="h5" sx={{ mt: eyebrow ? 1 : 0 }}>
+        <Typography component="h1" variant="h5" sx={{ mt: eyebrow ? 1 : 0, overflowWrap: "anywhere" }}>
           {title}
         </Typography>
         {description ? (
-          <Typography color="text.secondary" sx={{ maxWidth: 680, mt: 1 }}>
+          <Typography color="text.secondary" sx={{ maxWidth: 680, mt: 1, overflowWrap: "anywhere" }}>
             {description}
           </Typography>
         ) : null}

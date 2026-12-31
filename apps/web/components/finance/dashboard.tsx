@@ -206,10 +206,12 @@ export function DashboardScreen() {
                     <Button
                       component={Link}
                       href={`/transactions?${new URLSearchParams({ ...(account ? { account_id: account } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), category_id: String(c.category_id), currency_id: String(c.currency_id), type: "expense" })}`}
+                      sx={{ minWidth: 0, textAlign: "left", overflowWrap: "anywhere" }}
                     >
                       {c.category_name}
                     </Button>
-                    <Typography>
+                    {/* A long name wraps; the amount stays on one line. */}
+                    <Typography sx={{ whiteSpace: "nowrap", flexShrink: 0, overflowWrap: "normal !important" }}>
                       {money(
                         c.amount,
                         code(c.currency_id),

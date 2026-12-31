@@ -55,6 +55,8 @@ export function DatePicker({ label, value, onChange, mode = "date", locale, min,
   const yearless = mode === "month-day";
   const formatter = new Intl.DateTimeFormat(language, { timeZone: "UTC", month: "long", day: "numeric", ...(yearless ? {} : { year: "numeric" }) });
   const monthFormatter = new Intl.DateTimeFormat(language, { timeZone: "UTC", month: "long" });
+  // Beside the year there is no room for a long name such as "diciembre"; the title below shows it whole.
+  const shortMonth = yearless ? monthFormatter : new Intl.DateTimeFormat(language, { timeZone: "UTC", month: "short" });
   const monthName = monthFormatter.format(dateInMonth(view.year, view.month, 1));
   const monthTitle = yearless ? monthName : `${monthName} ${view.year}`;
   const allowed = (date: string) => (!minimum || date >= minimum) && (!maximum || date <= maximum);
@@ -140,9 +142,9 @@ export function DatePicker({ label, value, onChange, mode = "date", locale, min,
         <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
           <IconButton aria-label="Previous month" disabled={previous.getUTCFullYear() < 1000 || !monthAllowed(previous.getUTCFullYear(), previous.getUTCMonth())} onClick={() => changeMonth(view.year, view.month - 1)}><ChevronLeft /></IconButton>
           <TextField select label="Month" size="small" value={view.month} onChange={(event) => changeMonth(view.year, Number(event.target.value))} slotProps={{ select: { native: true } }} sx={{ flex: 1 }}>
-            {Array.from({ length: 12 }, (_, month) => <option key={month} value={month} disabled={!monthAllowed(view.year, month)}>{monthFormatter.format(dateInMonth(view.year, month, 1))}</option>)}
+            {Array.from({ length: 12 }, (_, month) => <option key={month} value={month} disabled={!monthAllowed(view.year, month)}>{shortMonth.format(dateInMonth(view.year, month, 1))}</option>)}
           </TextField>
-          {!yearless ? <TextField label="Year" type="number" size="small" value={yearText} onBlur={() => setYearText(String(view.year))} onChange={(event) => {
+          {!yearless ? <TextField label="Year" type="number" size="small" value={yearText} error={yearText !== String(view.year)} onBlur={() => setYearText(String(view.year))} onChange={(event) => {
             setYearText(event.target.value);
             const year = Number(event.target.value); if (/^\d{4}$/.test(event.target.value) && year >= 1000 && year <= 9999) changeMonth(year, view.month);
           }} slotProps={{ htmlInput: { min: 1000, max: 9999 } }} sx={{ width: 90 }} /> : null}
