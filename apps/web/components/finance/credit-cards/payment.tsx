@@ -5,7 +5,7 @@ import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { cardApi } from "../../../lib/credit-cards/api";
 import type { Statement } from "../../../lib/credit-cards/models";
-import { localDateTime, validAmount } from "../../../lib/finance";
+import { isLower, localDateTime, validAmount } from "../../../lib/finance";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
 import { useResource } from "../shared";
@@ -39,7 +39,9 @@ function PaymentForm({ statement }: { statement: Statement }) {
     transfer_date: date ? new Date(date).toISOString() : "",
     description
   };
-  const valid = sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
+  // The API refuses more than is left, and its refusal reads as if the payment had been lost. Say it here instead.
+  const over = !!statement.remaining_payment && isLower(statement.remaining_payment, amount);
+  const valid = !over && sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
   const operation = useCardOperation<Record<string, unknown>, unknown>({
     scope: `card-payment:${statement.id}`,
     path: `statements/${statement.id}/payments`,
@@ -103,6 +105,8 @@ function PaymentForm({ statement }: { statement: Statement }) {
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
         required
+        error={over}
+        helperText={over ? `This is more than is left to pay on this statement: ${statement.remaining_payment} ${statement.currency_code}.` : undefined}
         slotProps={{ htmlInput: { inputMode: "decimal" } }}
       />
       <TextField

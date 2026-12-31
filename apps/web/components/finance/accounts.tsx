@@ -126,11 +126,13 @@ export function AccountForm({
             label="Account name"
             name="name"
             required
+            slotProps={{ htmlInput: { maxLength: 150 } }}
             defaultValue={account?.name}
           />
           <TextField
             label="Alias (optional)"
             name="alias"
+            slotProps={{ htmlInput: { maxLength: 50 } }}
             defaultValue={account?.alias}
           />
           <TextField
@@ -286,7 +288,7 @@ export function AccountsScreen() {
           onChange={setStatus}
           options={["active", "inactive", "closed"].map((s) => ({
             id: s,
-            name: s,
+            name: s[0]!.toUpperCase() + s.slice(1),
           }))}
         />
       </Stack>
@@ -379,7 +381,7 @@ export function AccountDetail({
     <Stack spacing={3}>
       <PageHeader
         title={a.name}
-        description={`${a.alias ? `${a.alias} · ` : ""}${a.account_type_name} · ${a.category} · ${a.status}`}
+        description={[a.alias, a.account_type_name, a.account_type_name.toLowerCase() === a.category ? undefined : a.category, a.status].filter(Boolean).join(" · ")}
         actions={
           <>
             {!closed ? (

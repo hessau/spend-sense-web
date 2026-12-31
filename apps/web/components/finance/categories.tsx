@@ -90,7 +90,7 @@ export function CategoriesScreen() {
                   <Chip size="small" label={c.status} />
                 </Stack>
                 <Typography variant="body2" color="text.secondary">
-                  {c.transaction_count} transactions
+                  {c.transaction_count} {c.transaction_count === 1 ? "transaction" : "transactions"}
                 </Typography>
               </Stack>
               {!c.is_system ? (

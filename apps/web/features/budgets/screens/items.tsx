@@ -23,7 +23,7 @@ import { Unfinished } from "./unfinished";
 
 const lists = [
   { type: "income", title: "Income", add: "Add income", empty: "No income planned yet." },
-  { type: "expense", title: "Expenses", add: "Add expense", empty: "No expenses planned yet. Card payments are listed below." },
+  { type: "expense", title: "Expenses", add: "Add expense", empty: "No expenses planned yet." },
 ] as const;
 
 export function Items({ budget, stale, change, finish }: {
@@ -136,7 +136,7 @@ export function Items({ budget, stale, change, finish }: {
                   ref={(node: HTMLElement | null) => { headings.current[type] = node; }}>{title}</Typography>
                 <Button variant="outlined" {...action(() => { adding.clear(); setAsked(type); })}>{addLabel}</Button>
               </Stack>
-              {items.length ? null : <Typography color="text.secondary">{empty}</Typography>}
+              {items.length ? null : <Typography color="text.secondary">{empty}{type === "expense" && budget.cards.length ? " Card payments are listed below." : ""}</Typography>}
               {items.map((item) => (
                 <Box key={item.id}>
                   <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between" }}>

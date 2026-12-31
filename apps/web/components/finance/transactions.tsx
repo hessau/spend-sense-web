@@ -32,6 +32,7 @@ import type {
 } from "../../lib/api/models";
 import {
   backwardsPeriod,
+  holdsCurrency,
   dateQuery,
   endsBeforeStart,
   isLower,
@@ -158,7 +159,9 @@ export function TransactionsScreen() {
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete("offset");
-    if (key === "account_id") next.delete("currency_id");
+    // The currency filter stays when the chosen account holds that currency.
+    if (key === "account_id" && !holdsCurrency(accounts, value, next.get("currency_id")))
+      next.delete("currency_id");
     router.replace(`/transactions?${next}`, { scroll: false });
   }
   const currencyOptions = account
@@ -799,14 +802,19 @@ export function TransactionDetail({
               )}
             </Typography>
             <Typography>
-              Exchange rate: {transfer.exchange_rate} destination units per
-              source unit
+              Exchange rate: {transfer.exchange_rate}{" "}
+              {code(transfer.destination_currency_id)} per 1{" "}
+              {code(transfer.source_currency_id)}
             </Typography>
-            <Typography>{transfer.description}</Typography>
-            <Typography>{transfer.notes}</Typography>
             <Typography>
-              {new Date(transfer.transfer_date).toLocaleString()}
+              Date: {new Date(transfer.transfer_date).toLocaleString()}
             </Typography>
+            {transfer.description ? (
+              <Typography>Description: {transfer.description}</Typography>
+            ) : null}
+            {transfer.notes ? (
+              <Typography>Notes: {transfer.notes}</Typography>
+            ) : null}
           </Stack>
         </Panel>
       ) : (

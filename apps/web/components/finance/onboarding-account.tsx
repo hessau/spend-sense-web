@@ -106,8 +106,8 @@ export function OnboardingAccountForm() {
         </Typography>
         <Stack component="fieldset" disabled={locked} spacing={3} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
           {step === 0 ? <>
-            <Field label="Account name" name="name" required value={name} onChange={(e) => setName(e.target.value)} />
-            <Field label="Alias (optional)" name="alias" value={alias} onChange={(e) => setAlias(e.target.value)} />
+            <Field label="Account name" name="name" required slotProps={{ htmlInput: { maxLength: 150 } }} value={name} onChange={(e) => setName(e.target.value)} />
+            <Field label="Alias (optional)" name="alias" slotProps={{ htmlInput: { maxLength: 50 } }} value={alias} onChange={(e) => setAlias(e.target.value)} />
             <Field select label="Account type" name="account_type_id" required value={typeId || ""} onChange={(e) => setTypeId(Number(e.target.value))} slotProps={{ select: { native: true } }}>
               <option value="" disabled>Choose an account type</option>
               {types.filter((t) => ["transactional", "savings"].includes(t.category) || (cardsEnabled && t.category === "credit")).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
