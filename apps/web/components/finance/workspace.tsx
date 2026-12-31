@@ -33,6 +33,8 @@ export type ReferenceData = {
   categories: Category[];
   refresh: () => void;
   cardsEnabled: boolean;
+  /** The time zone saved with the budget, which decides each day and month. None until budgets are set up. */
+  timezone?: string | null;
 };
 const Context = createContext<ReferenceData | null>(null);
 export function useFinance() {
@@ -81,13 +83,14 @@ function ReferenceProvider({
 }) {
   const [success, setSuccess] = useState(false);
   const refs = useResource(async () => {
-    const [accounts, currencies, types, categories] = await Promise.all([
+    const [accounts, currencies, types, categories, { timezone }] = await Promise.all([
       data<AccountResponse[]>("accounts"),
       data<Currency[]>("currencies"),
       data<AccountType[]>("account-types"),
       data<Category[]>("categories"),
+      data<{ timezone: string | null }>("budget-settings"),
     ]);
-    return { accounts, currencies, types, categories };
+    return { accounts, currencies, types, categories, timezone };
   }, [], ["accounts", "categories"], true);
   if (!refs.value)
     return <ResourceState error={refs.error} reload={refs.reload} />;
@@ -217,8 +220,22 @@ export function ProfileForm({
 }
 export function SettingsScreen() {
   const result = useResource(() => data<ProfileResponse>("me/profile"), []);
+  const { timezone } = useFinance();
   return result.value ? (
-    <ProfileForm profile={result.value} />
+    <Stack spacing={3}>
+      <ProfileForm profile={result.value} />
+      <Panel>
+        <Stack spacing={1} sx={{ maxWidth: 640 }}>
+          <Typography component="h2" variant="h6">Time zone</Typography>
+          <Typography>{timezone ?? "Not chosen yet. You choose it when you set up your budget."}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {timezone
+              ? "It decides the day and the month of everything you record: budget months, period totals, and the dates and times you see and type. It cannot be changed yet."
+              : "Until then, dates and times follow this device."}
+          </Typography>
+        </Stack>
+      </Panel>
+    </Stack>
   ) : (
     <ResourceState error={result.error} reload={result.reload} />
   );

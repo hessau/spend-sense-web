@@ -6,7 +6,8 @@ import { PageHeader } from "@spendsense/financial-components";
 import type { AccountResponse } from "../../../lib/api/models";
 import type { CardTransaction } from "../../../lib/credit-cards/models";
 import { cardApi } from "../../../lib/credit-cards/api";
-import { isLower, localDateTime, safeReturn, validAmount } from "../../../lib/finance";
+import { isLower, safeReturn, validAmount } from "../../../lib/finance";
+import { instantAt, wallTime } from "../../../lib/reporting-zone";
 import { plannedItem } from "../../../lib/planned-item";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
@@ -19,7 +20,7 @@ import { CardAmount, ReadResult } from "./views";
 import { billingDate } from "../../../lib/credit-cards/dates";
 
 export function CardPurchaseForm({ account, transaction, onAccount, onType }: { account: AccountResponse; transaction?: CardTransaction; onAccount: (id: number) => void; onType: (type: string) => void }) {
-  const { accounts, categories } = useFinance();
+  const { accounts, categories, timezone } = useFinance();
   const params = useSearchParams();
   const router = useRouter();
   const currency = account.currencies.find((c) => c.status === "active") || account.currencies[0];
@@ -27,7 +28,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
   const [amount, setAmount] = useState(transaction?.amount || params.get("amount") || "");
   // Asked for from a planned purchase. Today keeps the current time.
   const [date, setDate] = useState(() => {
-    const now = localDateTime(transaction?.transaction_date);
+    const now = wallTime(timezone, transaction?.transaction_date);
     const asked = transaction ? null : params.get("date");
     return asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked !== now.slice(0, 10) ? `${asked}T12:00` : now;
   });
@@ -49,7 +50,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
   const previewInput = financed ? {
     currency_id: currency?.currency_id || 0,
     amount,
-    transaction_date: date ? new Date(date).toISOString() : "",
+    transaction_date: date ? instantAt(timezone, date) : "",
     installment_count: Number(count),
     ...(firstDate ? { first_billing_date: firstDate } : {}),
     expected_settings_version: settings.value?.version || 0,
@@ -68,7 +69,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
     type: "expense",
     category_id: Number(category),
     amount,
-    transaction_date: date ? new Date(date).toISOString() : "",
+    transaction_date: date ? instantAt(timezone, date) : "",
     description: description.trim(),
     notes: notes.trim() || null,
     ...(planned ? { budget_item_id: planned.id } : {}),
@@ -176,6 +177,7 @@ export function CardPurchaseForm({ account, transaction, onAccount, onType }: { 
       <TextField
         type="datetime-local"
         label="Purchase date"
+        helperText={timezone ? `The time in ${timezone}, your saved time zone.` : undefined}
         value={date}
         onChange={(e) => setDate(e.target.value)}
         required

@@ -30,13 +30,13 @@ import type {
   TransactionListEnvelope,
   TransferResponse,
 } from "../../lib/api/models";
+import { instantAt, showMoment, wallTime } from "../../lib/reporting-zone";
 import {
   backwardsPeriod,
   holdsCurrency,
   dateQuery,
   endsBeforeStart,
   isLower,
-  localDateTime,
   LogicalSubmission,
   money,
   transferPath,
@@ -68,7 +68,7 @@ export function TransactionCards({
   rows: TransactionResponse[];
   returnTo?: string;
 }) {
-  const { accounts, currencies, categories } = useFinance();
+  const { accounts, currencies, categories, timezone } = useFinance();
   return (
     <Stack spacing={2}>
       {rows.map((t) => {
@@ -96,7 +96,7 @@ export function TransactionCards({
                   </Link>
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {new Date(t.transaction_date).toLocaleString()} ·{" "}
+                  {showMoment(t.transaction_date, timezone)} ·{" "}
                   {accounts.find((a) => a.id === t.account_id)?.name ||
                     `Account ${t.account_id}`}
                 </Typography>
@@ -138,12 +138,12 @@ export function TransactionCards({
 export function TransactionsScreen() {
   const params = useSearchParams();
   const router = useRouter();
-  const { accounts, currencies, categories } = useFinance();
+  const { accounts, currencies, categories, timezone } = useFinance();
   const account = params.get("account_id") || "";
   const offset = Math.max(0, Number(params.get("offset")) || 0);
   // The API refuses a period that ends before it starts, so it is not asked for one.
   const backwards = endsBeforeStart(params.get("from") || "", params.get("to") || "");
-  const query = dateQuery(params.get("from") || "", backwards ? "" : params.get("to") || "");
+  const query = dateQuery(params.get("from") || "", backwards ? "" : params.get("to") || "", timezone);
   for (const key of ["account_id", "currency_id", "category_id", "type"])
     if (params.get(key)) query.set(key, params.get(key)!);
   query.set("limit", "20");
@@ -326,7 +326,7 @@ export function TransactionForm({
   /** Where Cancel goes instead of the list: the details, when editing. */
   cancelHref?: string;
 }) {
-  const { accounts, currencies, categories, refresh, cardsEnabled, userId } = useFinance();
+  const { accounts, currencies, categories, refresh, cardsEnabled, userId, timezone } = useFinance();
   const params = useSearchParams();
   const router = useRouter();
   // Only creating can record something twice. The original stays in this tab until its outcome is
@@ -484,9 +484,7 @@ export function TransactionForm({
                     currency_id: currencyId,
                     type,
                     amount,
-                    transaction_date: new Date(
-                      String(form.get("date")),
-                    ).toISOString(),
+                    transaction_date: instantAt(timezone, String(form.get("date"))),
                     description: String(form.get("description")).trim(),
                     notes: String(form.get("notes") || "") || null,
                     category_id:
@@ -654,8 +652,9 @@ export function TransactionForm({
                 type="datetime-local"
                 name="date"
                 label="Date and time (local)"
+                helperText={timezone ? `The time in ${timezone}, your saved time zone.` : undefined}
                 required
-                defaultValue={localDateTime(initial?.transaction_date)}
+                defaultValue={wallTime(timezone, initial?.transaction_date)}
                 slotProps={{ inputLabel: { shrink: true } }}
               />
               <TextField
@@ -714,7 +713,7 @@ export function TransactionDetail({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const { refresh, accounts, currencies } = useFinance();
+  const { refresh, accounts, currencies, timezone } = useFinance();
   const router = useRouter();
   const params = useSearchParams();
   const back = safeReturn(params.get("returnTo"));
@@ -807,7 +806,7 @@ export function TransactionDetail({
               {code(transfer.source_currency_id)}
             </Typography>
             <Typography>
-              Date: {new Date(transfer.transfer_date).toLocaleString()}
+              Date: {showMoment(transfer.transfer_date, timezone)}
             </Typography>
             {transfer.description ? (
               <Typography>Description: {transfer.description}</Typography>
@@ -828,8 +827,8 @@ export function TransactionDetail({
                 {t.adjustment_direction || "Not applicable"}
               </Typography>
               <Typography variant="body2">
-                Created {new Date(t.created_at).toLocaleString()} · Updated{" "}
-                {new Date(t.updated_at).toLocaleString()}
+                Created {showMoment(t.created_at, timezone)} · Updated{" "}
+                {showMoment(t.updated_at, timezone)}
               </Typography>
             </Stack>
           </Panel>

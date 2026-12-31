@@ -1,4 +1,5 @@
 "use client";
+import { instantAt, wallTime } from "../../lib/reporting-zone";
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,7 +16,6 @@ import {
 } from "../../lib/financial-operations";
 import type { CreateTransfer, TransferResponse } from "../../lib/api/models";
 import {
-  localDateTime,
   LogicalSubmission,
   money,
   validAmount,
@@ -74,7 +74,7 @@ function TransferEditor({
   recovered?: Recovery;
 }) {
   const initial = recovered?.payload || transfer;
-  const { accounts, currencies, refresh, cardsEnabled } = useFinance();
+  const { accounts, currencies, refresh, cardsEnabled, timezone } = useFinance();
   const params = useSearchParams();
   const router = useRouter();
   const back = safeReturn(params.get("returnTo"));
@@ -244,7 +244,7 @@ function TransferEditor({
               destination_currency_id: destinationCurrency,
               destination_amount: same ? sourceAmount : destinationAmount,
               exchange_rate: same ? "1" : rate,
-              transfer_date: new Date(String(form.get("date"))).toISOString(),
+              transfer_date: instantAt(timezone, String(form.get("date"))),
               description: String(form.get("description") || "") || null,
               notes: String(form.get("notes") || "") || null,
             });
@@ -365,9 +365,10 @@ function TransferEditor({
               <TextField
                 type="datetime-local"
                 label="Transfer date and time (local)"
+                helperText={timezone ? `The time in ${timezone}, your saved time zone.` : undefined}
                 name="date"
                 required
-                defaultValue={localDateTime(initial?.transfer_date)}
+                defaultValue={wallTime(timezone, initial?.transfer_date)}
                 slotProps={{ inputLabel: { shrink: true } }}
               />
               <TextField

@@ -1,4 +1,5 @@
 import { ApiError } from "./api/client";
+import { wallTime } from "./reporting-zone";
 export function validAmount(value: string, decimals: number, positive = true) {
   if (!/^-?\d+(\.\d+)?$/.test(value)) return false;
   if ((value.split(".")[1]?.length || 0) > decimals) return false;
@@ -19,25 +20,12 @@ export function money(
     maximumFractionDigits: decimals,
   }).format(value as unknown as number);
 }
-export function localDateTime(iso?: string) {
-  const date = iso ? new Date(iso) : new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
-}
+/** The device's own clock. Forms use `wallTime` with the saved time zone. */
+export const localDateTime = (iso?: string) => wallTime(null, iso);
+export { dateQuery } from "./reporting-zone";
 /** A period whose last day is before its first. Both are YYYY-MM-DD, which compare as text. */
 export const endsBeforeStart = (from: string, to: string) => !!from && !!to && to < from;
 export const backwardsPeriod = "Choose a day on or after the From date.";
-export function dateQuery(from: string, to: string) {
-  const query = new URLSearchParams();
-  if (from) query.set("from", new Date(`${from}T00:00:00`).toISOString());
-  if (to) {
-    const end = new Date(`${to}T00:00:00`);
-    end.setDate(end.getDate() + 1);
-    query.set("to", end.toISOString());
-  }
-  return query;
-}
 export function transferPath(transaction: {
   id: number;
   transfer_id: number | null;
