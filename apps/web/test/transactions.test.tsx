@@ -113,15 +113,21 @@ describe("editing", () => {
   it("sends the changed transaction and returns to where the user came from", async () => {
     mocks.params = new URLSearchParams("returnTo=/accounts/1");
     mocks.data.mockResolvedValue(expense);
-    show(<TransactionDetail id="7" />);
+    const details = show(<TransactionDetail id="7" />);
     await screen.findByRole("heading", { name: "Transaction details" });
     await click("Edit transaction");
-    const amount = screen.getByLabelText(/Amount/);
+    // Editing has its own address, so that Back returns to the details. Here the test follows it.
+    expect(mocks.push).toHaveBeenLastCalledWith("/transactions/7?returnTo=%2Faccounts%2F1&edit=1");
+    details.unmount();
+    mocks.params = new URLSearchParams("returnTo=/accounts/1&edit=1");
+    show(<TransactionDetail id="7" />);
+    const amount = await screen.findByLabelText(/Amount/);
     expect(amount).toHaveValue("125.50");
     await userEvent.clear(amount);
     await userEvent.type(amount, "99.90");
     await click("Save transaction");
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/accounts/1"));
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/transactions/7?returnTo=%2Faccounts%2F1");
     expect(mocks.data).toHaveBeenLastCalledWith("transactions/7", {
       method: "PATCH",
       headers: {},
