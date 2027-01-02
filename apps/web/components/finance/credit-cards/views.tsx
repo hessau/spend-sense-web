@@ -5,7 +5,13 @@ import { Alert, Box, Button, Chip, Divider, LinearProgress, Link, Paper, Stack, 
 import { PageHeader, StatCard } from "@spendsense/financial-components";
 import { money } from "../../../lib/finance";
 import { billingDate } from "../../../lib/credit-cards/dates";
+import { getWebConfig } from "../../../lib/env";
+
 import type { CardMoney, CardSummary, InstallmentPlan, Page, PaymentAllocation, SchedulePortion, Statement, StatementItem } from "../../../lib/credit-cards/models";
+
+// One setting decides how dates read, as it does for money. See lib/env.ts.
+const moment = (iso: string) => new Date(iso).toLocaleString(getWebConfig().locale);
+const day = (iso: string) => new Date(iso).toLocaleDateString(getWebConfig().locale);
 
 export type ReadState<T> =
   | { status: "loading" }
@@ -160,7 +166,7 @@ export function CardOverviewView({ name, status, summary, recentActivity, accoun
         {recentActivity ? <Section title="Recent purchases and payments">
           {recentActivity}
         </Section> : null}
-        <Typography variant="body2" color="text.secondary">Recorded card information as of {new Date(s.calculated_at).toLocaleString()}. Statement amounts are tracked obligations and are not bank-certified minimum payments.</Typography>
+        <Typography variant="body2" color="text.secondary">Recorded card information as of {moment(s.calculated_at)}. Statement amounts are tracked obligations and are not bank-certified minimum payments.</Typography>
       </>}
     </ReadResult>
   </Stack>;
@@ -257,7 +263,7 @@ export function StatementDetailView({ statement, items, payments, onItemsPage, o
           {page.data.length ? page.data.map((p) => <Stack key={p.id} spacing={1}>
             {p.transaction_id !== null ? <Link href={`/transactions/${p.transaction_id}?returnTo=${back}`}>Payment {p.transfer_id}</Link> : <Typography>Payment {p.transfer_id} · Transfer details unavailable</Typography>}
             <Typography>
-              <CardAmount amount={p.amount} currency={s} /> allocated · {p.transfer_date ? new Date(p.transfer_date).toLocaleString() : `Allocation recorded ${new Date(p.created_at).toLocaleString()}`}
+              <CardAmount amount={p.amount} currency={s} /> allocated · {p.transfer_date ? moment(p.transfer_date) : `Allocation recorded ${moment(p.created_at)}`}
             </Typography>
           </Stack>) : <Typography>No payments allocated.</Typography>}
           <PageControls page={page} onPage={onPaymentsPage} />
@@ -294,7 +300,7 @@ export function InstallmentsView({ accountId, state, filters, onPage, returnTo }
       {(page) => <>
         {page.data.length ? page.data.map((plan) => <Section key={plan.id} title={plan.description}>
           <Link href={`/accounts/${accountId}/installments/${plan.id}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`}>View plan</Link>
-          <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(returnTo || `/accounts/${accountId}/installments`)}`}>Original purchase{plan.purchase_date ? ` · ${new Date(plan.purchase_date).toLocaleDateString()}` : ""}
+          <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(returnTo || `/accounts/${accountId}/installments`)}`}>Original purchase{plan.purchase_date ? ` · ${day(plan.purchase_date)}` : ""}
           </Link>
           <PlanSummary plan={plan} />
         </Section>) : <Alert severity="info">No installment plans match these filters.</Alert>}
@@ -311,7 +317,7 @@ export function InstallmentDetailView({ plan, schedule, onPage, returnTo }: { pl
       description={plan.billing_timezone ? `Installment plan · Billing timezone: ${plan.billing_timezone}` : "Installment plan"}
     />
     <CardNavigation accountId={plan.account_id} current="Installments" />
-    <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(purchaseReturn)}`}>View original purchase{plan.purchase_date ? ` · ${new Date(plan.purchase_date).toLocaleDateString()}` : ""}
+    <Link href={`/transactions/${plan.purchase_transaction_id}?returnTo=${encodeURIComponent(purchaseReturn)}`}>View original purchase{plan.purchase_date ? ` · ${day(plan.purchase_date)}` : ""}
     </Link>
     <PlanSummary plan={plan} />
     <Link href={returnTo || `/accounts/${plan.account_id}/installments`}>Back to previous page</Link>

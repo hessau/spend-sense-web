@@ -1,3 +1,4 @@
+import { getWebConfig } from "./env";
 // The person's saved time zone decides which day and month a moment belongs to, as it does in the API's budgets.
 // Until one is saved, days are the device's, as before. Nothing here calculates money or a budget date.
 
@@ -37,4 +38,4 @@ export function dateQuery(from: string, to: string, zone?: string | null) {
 }
 /** A moment as the person reads it: in the saved zone when there is one. */
 export const showMoment = (iso: string, zone?: string | null) =>
-  new Date(iso).toLocaleString(undefined, zone ? { timeZone: zone } : undefined);
+  new Date(iso).toLocaleString(getWebConfig().locale, zone ? { timeZone: zone } : undefined);

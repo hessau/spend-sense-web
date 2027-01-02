@@ -27,7 +27,18 @@ test("the day a clock change happens keeps its own midnight", () => {
 test("a moment is written and read back in the saved zone", () => {
   expect(wallTime(mexico, "2026-12-01T05:30:00Z")).toBe("2026-11-30T23:30");
   expect(instantAt(mexico, wallTime(mexico, "2026-12-01T05:30:00Z"))).toBe("2026-12-01T05:30:00.000Z");
-  expect(showMoment("2026-12-01T05:30:00Z", mexico)).toBe(new Date("2026-12-01T05:30:00Z").toLocaleString(undefined, { timeZone: mexico }));
+  // One setting decides how a moment reads, so it matches the money beside it.
+  const before = process.env.NEXT_PUBLIC_DEFAULT_LOCALE;
+  try {
+    process.env.NEXT_PUBLIC_DEFAULT_LOCALE = "en-US";
+    expect(showMoment("2026-12-01T05:30:00Z", mexico)).toBe("11/30/2026, 11:30:00 PM");
+    process.env.NEXT_PUBLIC_DEFAULT_LOCALE = "es-MX";
+    expect(showMoment("2026-12-01T05:30:00Z", mexico)).toBe("30/11/2026, 11:30:00 p.m.");
+  } finally {
+    // Assigning undefined would leave the string "undefined", which is not a locale.
+    if (before === undefined) delete process.env.NEXT_PUBLIC_DEFAULT_LOCALE;
+    else process.env.NEXT_PUBLIC_DEFAULT_LOCALE = before;
+  }
 });
 
 test("without a saved zone the device decides, as before", () => {
