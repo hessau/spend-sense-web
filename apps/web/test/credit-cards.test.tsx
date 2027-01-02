@@ -471,6 +471,36 @@ describe("statement payment operations", () => {
     expect(mocks.data.mock.calls[0]![0]).toBe("statements/201/payments");
     expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ source_account_id: 4, amount: "1800.00" });
   });
+  it("does not record a payment when what is left changed after the review", async () => {
+    vi.spyOn(cardApi, "statement").mockResolvedValue(statementFixture);
+    const reviewed = {
+      currency_code: "MXN",
+      decimal_places: 2,
+      source_account_id: 4,
+      destination_account_id: 10,
+      source_balance_after: "1200.00",
+      destination_balance_after: "-13200.00",
+      allocation_amount: "1800.00",
+      remaining_payment_after: "0.00",
+      statement_version: 2
+    };
+    // Another tab pays part of the bill between the review and the confirmation.
+    const afterTheOtherTab = { ...reviewed, remaining_payment_after: "900.00", statement_version: 3 };
+    let current = reviewed;
+    vi.spyOn(cardApi, "paymentPreview").mockImplementation(async () => current);
+    mocks.data.mockResolvedValue({ transfer_id: 301 });
+    show(<CardPaymentScreen accountId="10" statementId="201" />);
+    const review = await screen.findByRole("button", { name: "Review payment" });
+    await waitFor(() => expect(review).toBeEnabled());
+    await userEvent.click(review);
+    current = afterTheOtherTab;
+    await userEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
+    expect(await screen.findByText(/changed after you reviewed this payment/)).toBeInTheDocument();
+    expect(mocks.data).not.toHaveBeenCalled();
+    // It goes back to the review, with the current figures, so it can be confirmed deliberately.
+    expect(await screen.findByRole("button", { name: "Review payment" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm payment" })).not.toBeInTheDocument();
+  });
   it.each([
     ["above what is left", "1800.00", "1800.01", true],
     ["what is left", "1800.00", "1800.00", false],
