@@ -60,6 +60,18 @@ test("anonymous finance navigation requires login", async ({ page }) => {
   expect((await page.request.get("/api/backend/accounts")).status()).toBe(401);
 });
 
+// A protected address answers with a redirect, not 200 and a marker in the body: a 200 can be
+// cached and handed to someone else, and a visitor without JavaScript would wait on a blank page.
+test("a signed-out visitor is redirected, not sent a page that redirects itself", async ({ page }) => {
+  for (const path of ["/dashboard", "/accounts", "/budgets", "/settings", "/transactions/new"]) {
+    const answer = await page.request.get(path, { maxRedirects: 0 });
+    expect(answer.status(), path).toBe(307);
+    expect(answer.headers()["location"], path).toMatch(/\/login$/);
+    expect(answer.headers()["cache-control"], path).toContain("no-store");
+    expect(await answer.text(), path).not.toContain("__next-page-redirect");
+  }
+});
+
 test.describe("authenticated finance workflows against a dedicated test API", () => {
   test.skip(
     !state || !allowWrites,
