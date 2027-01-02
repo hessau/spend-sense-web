@@ -22,7 +22,7 @@ import type {
   AccountResponse,
   TransactionListEnvelope,
 } from "../../lib/api/models";
-import { money, validAmount } from "../../lib/finance";
+import { firstCashType, money, openingBalanceErrors, validAmount } from "../../lib/finance";
 import { TransactionCards } from "./transactions";
 import { useFinance } from "./workspace";
 import { isCard } from "../../lib/credit-cards/api";
@@ -49,13 +49,12 @@ export function AccountForm({
 }) {
   const { currencies, types, refresh, cardsEnabled } = useFinance();
   const router = useRouter();
-  const [selected, setSelected] = useState<number[]>(
-    currencies[0] ? [currencies[0].id] : [],
-  );
-  const [primary, setPrimary] = useState(currencies[0]?.id || 0);
+  // Nothing is chosen for the person: the first currency they tick becomes the primary one.
+  const [selected, setSelected] = useState<number[]>([]);
+  const [primary, setPrimary] = useState(0);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
-  const [typeId, setTypeId] = useState(account?.account_type_id || types.find((t) => ["transactional", "savings"].includes(t.category))?.id || 0);
+  const [typeId, setTypeId] = useState(account?.account_type_id || firstCashType(types));
   const cardType = types.find((t) => t.id === typeId && t.category === "credit");
   if (cardsEnabled && cardType && !account) return <CardSetupForm type={cardType} onBack={() => setTypeId(types.find((t) => t.category !== "credit")?.id || 0)} />;
   return (
@@ -100,23 +99,9 @@ export function AccountForm({
               );
               return;
             }
-            if (
-              !account &&
-              positions.some(
-                (p) =>
-                  !validAmount(
-                    p.opening_balance,
-                    currencies.find((c) => c.id === p.currency_id)!
-                      .decimal_places,
-                    false,
-                  ),
-              )
-            ) {
-              setError(
-                new Error(
-                  "Opening balances must use the currency’s decimal precision.",
-                ),
-              );
+            const wrong = account ? undefined : openingBalanceErrors(positions, currencies);
+            if (wrong) {
+              setError(wrong);
               return;
             }
             setBusy(true);
@@ -215,15 +200,19 @@ export function AccountForm({
                   ))}
                 </Stack>
               </Box>
-              <Select
-                label="Primary currency"
-                required
-                value={primary || ""}
-                onChange={(v) => setPrimary(Number(v))}
-                options={currencies
-                  .filter((c) => selected.includes(c.id))
-                  .map((c) => ({ id: c.id, name: c.code }))}
-              />
+              {/* Without a currency it has no options, and a required field that cannot be filled
+                  would stop the form before it can say what is missing. */}
+              {selected.length ? (
+                <Select
+                  label="Primary currency"
+                  required
+                  value={primary || ""}
+                  onChange={(v) => setPrimary(Number(v))}
+                  options={currencies
+                    .filter((c) => selected.includes(c.id))
+                    .map((c) => ({ id: c.id, name: c.code }))}
+                />
+              ) : null}
             </>
           ) : (
             <Alert severity="info">

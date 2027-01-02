@@ -31,7 +31,9 @@ import type {
   TransferResponse,
 } from "../../lib/api/models";
 import {
+  backwardsPeriod,
   dateQuery,
+  endsBeforeStart,
   isLower,
   localDateTime,
   LogicalSubmission,
@@ -138,7 +140,9 @@ export function TransactionsScreen() {
   const { accounts, currencies, categories } = useFinance();
   const account = params.get("account_id") || "";
   const offset = Math.max(0, Number(params.get("offset")) || 0);
-  const query = dateQuery(params.get("from") || "", params.get("to") || "");
+  // The API refuses a period that ends before it starts, so it is not asked for one.
+  const backwards = endsBeforeStart(params.get("from") || "", params.get("to") || "");
+  const query = dateQuery(params.get("from") || "", backwards ? "" : params.get("to") || "");
   for (const key of ["account_id", "currency_id", "category_id", "type"])
     if (params.get(key)) query.set(key, params.get(key)!);
   query.set("limit", "20");
@@ -200,6 +204,8 @@ export function TransactionsScreen() {
             label="Through (local date)"
             value={params.get("to") || ""}
             onChange={(e) => filter("to", e.target.value)}
+            error={backwards}
+            helperText={backwards ? backwardsPeriod : undefined}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           <Select
@@ -237,7 +243,7 @@ export function TransactionsScreen() {
           Clear filters
         </Button>
       </Panel>
-      {!result.value ? (
+      {backwards ? null : !result.value ? (
         <ResourceState error={result.error} reload={result.reload} />
       ) : (
         <>
@@ -338,7 +344,8 @@ export function TransactionForm({
     Number(params.get("account_id")) ||
     fitting.find((a) => planned?.accounts.includes(a.id))?.id ||
     fitting[0]?.id ||
-    available[0]?.id ||
+    // The same list the Account select shows below.
+    (planned ? available.filter(fitsPlanned) : available)[0]?.id ||
     0;
   const [type, setType] = useState<string>(
     initial?.type || params.get("type") || "expense",
@@ -639,6 +646,7 @@ export function TransactionForm({
                     : "Description"
                 }
                 required
+                slotProps={{ htmlInput: { maxLength: 300 } }}
                 defaultValue={initial?.description ?? planned?.name}
               />
               <TextField

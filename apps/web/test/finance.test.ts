@@ -54,3 +54,13 @@ it("returns only to this app's own pages", () => {
   for (const path of [null, "", "//evil.test", "https://evil.test/budgets", "/budgets.evil.test", "/auth/logout"])
     expect(safeReturn(path)).toBe("/transactions");
 });
+
+describe("endsBeforeStart", () => {
+  it("is true only when both days are set and the last is before the first", async () => {
+    const { endsBeforeStart } = await import("../lib/finance");
+    expect(endsBeforeStart("2026-12-10", "2026-12-01")).toBe(true);
+    expect(endsBeforeStart("2026-12-10", "2026-12-10")).toBe(false);
+    expect(endsBeforeStart("2026-12-10", "")).toBe(false);
+    expect(endsBeforeStart("", "2026-12-01")).toBe(false);
+  });
+});

@@ -5,7 +5,7 @@ import { Box, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { data } from "../../lib/api/browser";
 import type { SummaryResponse } from "../../lib/api/models";
-import { dateQuery, money } from "../../lib/finance";
+import { backwardsPeriod, dateQuery, endsBeforeStart, money } from "../../lib/finance";
 import { useFinance } from "./workspace";
 import { Empty, Panel, ResourceState, Select, useResource } from "./shared";
 import { TransactionCards } from "./transactions";
@@ -20,7 +20,9 @@ export function DashboardScreen() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
   });
   const [to, setTo] = useState("");
-  const query = dateQuery(from, to);
+  // The API refuses a period that ends before it starts, so it is not asked for one.
+  const backwards = endsBeforeStart(from, to);
+  const query = dateQuery(from, backwards ? "" : to);
   if (account) query.set("account_id", account);
   if (currency) query.set("currency_id", currency);
   const result = useResource(
@@ -71,6 +73,8 @@ export function DashboardScreen() {
             label="Through (local date)"
             value={to}
             onChange={(e) => setTo(e.target.value)}
+            error={backwards}
+            helperText={backwards ? backwardsPeriod : undefined}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           <Select
@@ -106,7 +110,7 @@ export function DashboardScreen() {
           <Link href="/accounts/new">Add account</Link>
         </Empty>
       ) : null}
-      {!result.value ? (
+      {backwards ? null : !result.value ? (
         <ResourceState error={result.error} reload={result.reload} />
       ) : (
         <>

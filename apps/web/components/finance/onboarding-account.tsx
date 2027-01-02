@@ -7,7 +7,7 @@ import { data } from "../../lib/api/browser";
 import { BillingTimezoneField } from "./billing-timezone-field";
 import type { TimezoneOption } from "../../lib/api/models";
 import type { AccountResponse } from "../../lib/api/models";
-import { money, validAmount } from "../../lib/finance";
+import { firstCashType, money, openingBalanceErrors, validAmount } from "../../lib/finance";
 import { useFinance } from "./workspace";
 import { ErrorNotice, Field, Panel, Select } from "./shared";
 import { BillingDateFields } from "./credit-cards/billing-date-fields";
@@ -22,9 +22,10 @@ export function OnboardingAccountForm() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [name, setName] = useState("");
   const [alias, setAlias] = useState("");
-  const [typeId, setTypeId] = useState(types.find((t) => ["transactional", "savings"].includes(t.category))?.id || 0);
-  const [selected, setSelected] = useState<number[]>(currencies[0] ? [currencies[0].id] : []);
-  const [primary, setPrimary] = useState(currencies[0]?.id || 0);
+  const [typeId, setTypeId] = useState(firstCashType(types));
+  // Nothing is chosen for the person: the first currency they tick becomes the primary one.
+  const [selected, setSelected] = useState<number[]>([]);
+  const [primary, setPrimary] = useState(0);
   const [balances, setBalances] = useState<Record<number, string>>({});
   const [cardCurrency, setCardCurrency] = useState(currencies[0]?.id || 0);
   const [limit, setLimit] = useState("");
@@ -63,9 +64,12 @@ export function OnboardingAccountForm() {
         setError(new Error("Choose a currency, a positive credit limit or no limit, a valid payment due rule, and a valid billing timezone."));
         return false;
       }
-    } else if (!selected.length || !selected.includes(primary) || positions.some((p) => !validAmount(p.opening_balance, currencies.find((c) => c.id === p.currency_id)!.decimal_places, false))) {
-      setError(new Error("Choose at least one currency, a primary currency, and opening balances with each currency’s decimal precision."));
+    } else if (!selected.length || !selected.includes(primary)) {
+      setError(new Error("Choose at least one currency and one primary currency."));
       return false;
+    } else {
+      const wrong = openingBalanceErrors(positions, currencies);
+      if (wrong) { setError(wrong); return false; }
     }
     return true;
   }
@@ -74,7 +78,7 @@ export function OnboardingAccountForm() {
     <Stepper activeStep={step} alternativeLabel>
       {["Account details", "Account settings", "Review"].map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
     </Stepper>
-    <Panel>
+    <Panel error={error}>
       <Stack component="form" spacing={3} onSubmit={async (event) => {
         event.preventDefault();
         if (locked || saving.current) return;
@@ -130,10 +134,10 @@ export function OnboardingAccountForm() {
                     const next = checked ? [...selected, c.id] : selected.filter((id) => id !== c.id);
                     setSelected(next); if (!next.includes(primary)) setPrimary(next[0] || 0);
                   }} />}/>
-                  {selected.includes(c.id) ? <Field label={`${c.code} opening balance`} required value={balances[c.id] || "0"} onChange={(e) => setBalances({ ...balances, [c.id]: e.target.value })} inputMode="decimal" helperText={`${c.decimal_places} decimal places`} /> : null}
+                  {selected.includes(c.id) ? <Field label={`${c.code} opening balance`} name={`opening_${c.id}`} required value={balances[c.id] || "0"} onChange={(e) => setBalances({ ...balances, [c.id]: e.target.value })} inputMode="decimal" helperText={`${c.decimal_places} decimal places`} /> : null}
                 </Stack>)}</Stack>
               </Box>
-              <Select label="Primary currency" required value={primary || ""} onChange={(value) => setPrimary(Number(value))} options={currencies.filter((c) => selected.includes(c.id)).map((c) => ({ id: c.id, name: c.code }))} />
+              {selected.length ? <Select label="Primary currency" required value={primary || ""} onChange={(value) => setPrimary(Number(value))} options={currencies.filter((c) => selected.includes(c.id)).map((c) => ({ id: c.id, name: c.code }))} /> : null}
             </>}
           </> : null}
           {step === 2 ? <>

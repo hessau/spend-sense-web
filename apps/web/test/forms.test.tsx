@@ -168,6 +168,8 @@ describe("account creation", () => {
     mocks.data.mockResolvedValue({ id: 4 });
     show(<AccountForm />);
     await userEvent.type(screen.getByLabelText(/Account name/), "Cash");
+    // No currency is chosen for the person.
+    await userEvent.click(screen.getByRole("checkbox", { name: /MXN/ }));
     fireEvent.change(screen.getByLabelText(/MXN opening balance/), {
       target: { value: "-125.50" },
     });
@@ -185,6 +187,17 @@ describe("account creation", () => {
         },
       }),
     );
+  });
+});
+describe("account creation without a currency", () => {
+  it("says what is missing instead of doing nothing", async () => {
+    show(<AccountForm />);
+    await userEvent.type(screen.getByLabelText(/Account name/), "Cash");
+    await userEvent.click(screen.getByRole("button", { name: "Save account" }));
+    expect(
+      await screen.findByText("Choose at least one currency and one primary currency."),
+    ).toBeInTheDocument();
+    expect(mocks.data).not.toHaveBeenCalled();
   });
 });
 describe("transaction dynamic fields", () => {
