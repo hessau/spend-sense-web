@@ -6,7 +6,8 @@ import { DatePicker } from "@spendsense/financial-components";
 import { ErrorNotice, Field, Panel, useResource, Validation } from "../../../components/finance/shared";
 import { useFinance } from "../../../components/finance/workspace";
 import { isCard } from "../../../lib/credit-cards/api";
-import { localDateTime, validAmount } from "../../../lib/finance";
+import { validAmount } from "../../../lib/finance";
+import { wallTime } from "../../../lib/reporting-zone";
 import { cardPurchaseHref } from "../../../lib/planned-item";
 import { budgetApi } from "../api/budget-api";
 import { purchaseLimits, type Purchase, type PurchasePreview } from "../api/models";
@@ -31,7 +32,7 @@ export function PurchaseScreen() {
 }
 
 function PlanPurchase({ currentMonth }: { currentMonth: string }) {
-  const { accounts, currencies, userId } = useFinance();
+  const { accounts, currencies, userId, timezone } = useFinance();
   const format = useBudgetFormat();
   const [currency, setCurrency] = useState<number | "">(() =>
     currencies.length === 1 ? currencies[0]!.id : currencies.find(({ id }) => id === lastCurrency(userId))?.id ?? "");
@@ -42,7 +43,7 @@ function PlanPurchase({ currentMonth }: { currentMonth: string }) {
   // A card without the chosen currency is no longer offered.
   const card = cards.find(({ id }) => id === cardId);
   // The API decides which day it is. This is only where the form starts.
-  const [today] = useState(() => localDateTime().slice(0, 10));
+  const [today] = useState(() => wallTime(timezone).slice(0, 10));
   const [date, setDate] = useState(today);
   const [firstMonth, setFirstMonth] = useState(currentMonth);
   const [payments, setPayments] = useState("1");
@@ -130,11 +131,11 @@ const already = {
 } as const;
 
 function Answer({ purchase, preview, currentMonth }: { purchase: Purchase; preview: PurchasePreview; currentMonth: string }) {
-  const { cardsEnabled } = useFinance();
+  const { cardsEnabled, timezone } = useFinance();
   const format = useBudgetFormat();
   const { health, health_without, card } = preview;
   // The card form records what was bought and refuses a later date, so a later purchase starts it at today.
-  const today = localDateTime().slice(0, 10);
+  const today = wallTime(timezone).slice(0, 10);
   const buyLater = "card" in purchase && purchase.card.purchase_date > today;
   // Only this month's plan can change, so one form can take the whole purchase only when it is paid now.
   const now = "first_month" in purchase && purchase.payments === 1 && purchase.first_month === currentMonth;

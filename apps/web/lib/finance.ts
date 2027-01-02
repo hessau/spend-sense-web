@@ -1,5 +1,4 @@
 import { ApiError } from "./api/client";
-import { wallTime } from "./reporting-zone";
 export function validAmount(value: string, decimals: number, positive = true) {
   if (!/^-?\d+(\.\d+)?$/.test(value)) return false;
   if ((value.split(".")[1]?.length || 0) > decimals) return false;
@@ -20,8 +19,6 @@ export function money(
     maximumFractionDigits: decimals,
   }).format(value as unknown as number);
 }
-/** The device's own clock. Forms use `wallTime` with the saved time zone. */
-export const localDateTime = (iso?: string) => wallTime(null, iso);
 export { dateQuery } from "./reporting-zone";
 /** A period whose last day is before its first. Both are YYYY-MM-DD, which compare as text. */
 export const endsBeforeStart = (from: string, to: string) => !!from && !!to && to < from;

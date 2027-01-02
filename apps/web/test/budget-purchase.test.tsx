@@ -5,12 +5,12 @@ import { SpendSenseProvider } from "@spendsense/financial-components";
 import type { PurchasePreview } from "../features/budgets/api/models";
 import { PurchaseScreen } from "../features/budgets/screens/purchase-screen";
 import { ApiError } from "../lib/api/client";
-import { localDateTime } from "../lib/finance";
+import { wallTime } from "../lib/reporting-zone";
 
-const mocks = vi.hoisted(() => ({ data: vi.fn(), cardsEnabled: true }));
+const mocks = vi.hoisted(() => ({ data: vi.fn(), cardsEnabled: true, timezone: null as string | null }));
 vi.mock("../lib/api/browser", () => ({ data: mocks.data, request: vi.fn() }));
 vi.mock("../components/finance/workspace", () => ({ useFinance: () => ({
-  userId: 1, cardsEnabled: mocks.cardsEnabled,
+  userId: 1, cardsEnabled: mocks.cardsEnabled, timezone: mocks.timezone,
   accounts: [
     { id: 3, name: "Visa", category: "credit", status: "active", currencies: [{ currency_id: 1, status: "active" }] },
     { id: 4, name: "Dollars", category: "credit", status: "active", currencies: [{ currency_id: 2, status: "active" }] },
@@ -31,6 +31,7 @@ let currentMonth: string | null;
 beforeEach(() => {
   currentMonth = "2026-12";
   mocks.cardsEnabled = true;
+  mocks.timezone = null;
   preview.mockReset().mockResolvedValue(answer);
   mocks.data.mockReset().mockImplementation(async (path: string, options?: { json: unknown }) =>
     path === "budget-purchase-preview" ? preview(options?.json)
@@ -168,7 +169,7 @@ it("offers the card form for a later purchase too, starting at today", async () 
   await waitFor(() => expect(screen.queryByRole("grid")).not.toBeInTheDocument());
   await check();
   expect(await screen.findByText("Record it when you buy it. You can choose the date in the form.")).toBeInTheDocument();
-  const today = localDateTime().slice(0, 10);
+  const today = wallTime(mocks.timezone).slice(0, 10);
   expect(preview.mock.calls[0]![0].card!.purchase_date > today).toBe(true);
   const href = screen.getByRole("link", { name: "Record the purchase" }).getAttribute("href")!;
   expect(new URLSearchParams(href.split("?")[1]).get("date")).toBe(today);
@@ -191,4 +192,21 @@ it("opens the expense form only for one payment in this month", async () => {
   await check();
   expect(await screen.findByText(/once its month has started/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Add it to this month" })).not.toBeInTheDocument();
+});
+
+it("starts a card purchase on today in the saved time zone, not the device's", async () => {
+  // 1 December 03:00 UTC is still 30 November in Mexico City.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T03:00:00Z"));
+  try {
+    mocks.timezone = "America/Mexico_City";
+    preview.mockResolvedValue({ ...answer, card: { account_id: 3, name: "Visa", over_limit_amount: null } });
+    await fill();
+    await userEvent.selectOptions(pay(), "Visa");
+    await check();
+    await screen.findByRole("link", { name: "Record the purchase" });
+    expect(preview.mock.calls[0]![0].card!.purchase_date).toBe("2026-11-30");
+  } finally {
+    vi.useRealTimers();
+  }
 });
