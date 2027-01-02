@@ -5,7 +5,7 @@ import { Box, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { data } from "../../lib/api/browser";
 import type { SummaryResponse } from "../../lib/api/models";
-import { backwardsPeriod, dateQuery, endsBeforeStart, money } from "../../lib/finance";
+import { backwardsPeriod, dateQuery, endsBeforeStart, holdsCurrency, isZero, money } from "../../lib/finance";
 import { useFinance } from "./workspace";
 import { Empty, Panel, ResourceState, Select, useResource } from "./shared";
 import { TransactionCards } from "./transactions";
@@ -82,7 +82,8 @@ export function DashboardScreen() {
             value={account}
             onChange={(v) => {
               setAccount(v);
-              setCurrency("");
+              // The currency filter stays when the chosen account holds that currency.
+              if (!holdsCurrency(accounts, v, currency)) setCurrency("");
             }}
             options={accounts}
           />
@@ -149,7 +150,8 @@ export function DashboardScreen() {
           <Typography component="h2" variant="h6">
             Income and expenses for this period
           </Typography>
-          {!result.value.period_totals.length ? (
+          {/* Adjustments and transfers are neither, so a period with only those has totals of zero. */}
+          {result.value.period_totals.every((t) => isZero(t.income) && isZero(t.expenses)) ? (
             <Empty>
               No income or expenses in this period. Add a transaction or change
               the filters.

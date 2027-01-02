@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   dateQuery,
+  holdsCurrency,
+  isZero,
   isLower,
   LogicalSubmission,
   money,
@@ -62,5 +64,33 @@ describe("endsBeforeStart", () => {
     expect(endsBeforeStart("2026-12-10", "2026-12-10")).toBe(false);
     expect(endsBeforeStart("2026-12-10", "")).toBe(false);
     expect(endsBeforeStart("", "2026-12-01")).toBe(false);
+  });
+});
+
+describe("holdsCurrency", () => {
+  const accounts = [
+    { id: 1, currencies: [{ currency_id: 1 }, { currency_id: 2 }] },
+    { id: 2, currencies: [{ currency_id: 1 }] },
+  ];
+  it("keeps the currency filter when the chosen account holds it", () => {
+    expect(holdsCurrency(accounts, "1", "2")).toBe(true);
+    expect(holdsCurrency(accounts, "2", "2")).toBe(false);
+  });
+  it("has nothing to drop without an account or without a currency", () => {
+    expect(holdsCurrency(accounts, "", "2")).toBe(true);
+    expect(holdsCurrency(accounts, "2", null)).toBe(true);
+    expect(holdsCurrency(accounts, "2", "")).toBe(true);
+  });
+  it("drops it for an account that is not in the list", () => {
+    expect(holdsCurrency(accounts, "9", "1")).toBe(false);
+  });
+});
+
+describe("isZero", () => {
+  it("reads a total of nothing however it is written", () => {
+    for (const amount of ["0", "0.00", "-0", "-0.0000", "000", ".0"]) expect(isZero(amount), amount).toBe(true);
+  });
+  it("is not fooled by an amount, or by text that is not one", () => {
+    for (const amount of ["0.01", "-0.10", "10", "", "-", ".", "abc", "0,00"]) expect(isZero(amount), amount).toBe(false);
   });
 });

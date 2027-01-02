@@ -471,6 +471,30 @@ describe("statement payment operations", () => {
     expect(mocks.data.mock.calls[0]![0]).toBe("statements/201/payments");
     expect(mocks.data.mock.calls[0]![1].json).toMatchObject({ source_account_id: 4, amount: "1800.00" });
   });
+  it.each([
+    ["above what is left", "1800.00", "1800.01", true],
+    ["what is left", "1800.00", "1800.00", false],
+    ["below what is left", "1800.00", "500", false],
+    ["anything when nothing is left", "0", "10", true],
+    ["not an amount", "1800.00", "abc", false],
+  ])("hints beside the amount, and never blocks the review, for %s", async (_, left, typed, hinted) => {
+    vi.spyOn(cardApi, "statement").mockResolvedValue({ ...statementFixture, remaining_payment: left });
+    vi.spyOn(cardApi, "paymentPreview").mockResolvedValue({
+      currency_code: "MXN", decimal_places: 2, source_account_id: 4, destination_account_id: 10, source_balance_after: "1200.00",
+      destination_balance_after: "-13200.00", allocation_amount: "1800.00", remaining_payment_after: "0.00", statement_version: 2,
+    });
+    show(<CardPaymentScreen accountId="10" statementId="201" />);
+    const amount = await screen.findByLabelText(/Payment amount/);
+    await waitFor(() => expect(amount).toBeEnabled());
+    await userEvent.clear(amount);
+    await userEvent.type(amount, typed);
+    const hint = screen.queryByText(/This looks like more than is left to pay on this statement/);
+    if (hinted) expect(hint).toHaveTextContent(`(${left} MXN)`);
+    else expect(hint).not.toBeInTheDocument();
+    expect(amount).toHaveAttribute("aria-invalid", "false");
+    // The API decides: whatever is a valid amount can be sent for review.
+    if (typed !== "abc") await waitFor(() => expect(screen.getByRole("button", { name: "Review payment" })).toBeEnabled());
+  });
   it("allocates an existing payment without calling a transfer operation", async () => {
     vi.spyOn(cardApi, "eligiblePayments").mockResolvedValue(fixturePage([{
       transfer_id: 301,

@@ -5,7 +5,7 @@ import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { cardApi } from "../../../lib/credit-cards/api";
 import type { Statement } from "../../../lib/credit-cards/models";
-import { localDateTime, validAmount } from "../../../lib/finance";
+import { isLower, isZero, localDateTime, validAmount } from "../../../lib/finance";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
 import { useResource } from "../shared";
@@ -39,6 +39,9 @@ function PaymentForm({ statement }: { statement: Statement }) {
     transfer_date: date ? new Date(date).toISOString() : "",
     description
   };
+  // Only a hint beside the amount. The API decides whether the payment is accepted: what is left can have changed since this page was read.
+  const left = statement.remaining_payment;
+  const over = !!left && validAmount(amount, statement.decimal_places) && (isZero(left) || isLower(left, amount));
   const valid = sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
   const operation = useCardOperation<Record<string, unknown>, unknown>({
     scope: `card-payment:${statement.id}`,
@@ -103,6 +106,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
         required
+        helperText={over ? `This looks like more than is left to pay on this statement (${statement.remaining_payment} ${statement.currency_code}).` : undefined}
         slotProps={{ htmlInput: { inputMode: "decimal" } }}
       />
       <TextField

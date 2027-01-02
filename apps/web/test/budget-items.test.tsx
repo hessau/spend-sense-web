@@ -24,6 +24,7 @@ const rent: BudgetItem = { id: 7, version: 2, type: "expense", name: "Rent", cat
 const lost = () => new ApiError(0, { code: "network_error" });
 let items: BudgetItem[];
 let month: string;
+let cards: MonthBudget["cards"];
 let currencies: [number, string][];
 const add = vi.fn();
 const change = vi.fn();
@@ -35,6 +36,7 @@ beforeEach(() => {
   localStorage.clear();
   currencies = [[1, "MXN"]];
   items = [rent];
+  cards = [];
   month = "2027-01";
   add.mockReset().mockImplementation(async (json: BudgetItem) => {
     items = [...items, { ...rent, ...json, id: 8, version: 1, currency_code: "MXN" }];
@@ -56,7 +58,7 @@ beforeEach(() => {
     // The API's figure, not a sum made by the page.
     const figures = currencies.map(([currency_id, currency_code]) => ({ currency_id, currency_code, projected_money_left: `${items.filter((i) => i.included).length}111`, available_now: "1",
       reserve: "2", income_expected: "3", planned_expenses: "4", unpaid_expenses: "4", card_payments_due: "5", remaining_commitments: "6", health: "covered" as const }));
-    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards: [], figures, items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
+    return { month, timezone: "America/Mexico_City", saved: true, version: 1, accounts: [], cards, figures, items, unfinished_items: [], repeating_items: [] } satisfies MonthBudget;
   });
 });
 afterEach(cleanup);
@@ -430,4 +432,16 @@ it("asks before removing, and keeps the focus on the page afterwards", async () 
   expect(mocks.request.mock.calls).toEqual([["budget-items/7?expected_version=2", { method: "DELETE" }]]);
   expect(await screen.findByText(/No expenses planned yet/)).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Expenses" })).toHaveFocus();
+});
+
+it("points to the card payments only when there is a card", async () => {
+  items = [];
+  show();
+  expect(await screen.findByText("No expenses planned yet.")).toBeInTheDocument();
+  expect(screen.queryByText(/Card payments are listed below/)).not.toBeInTheDocument();
+  cleanup();
+  cards = [{ currency_id: 1, currency_code: "MXN", account_id: 3, name: "Visa", payment_due: "300", closing_pending: false }];
+  show();
+  expect(await screen.findByText("No expenses planned yet. Card payments are listed below.")).toBeInTheDocument();
+  expect(screen.getByText("No income planned yet.")).toBeInTheDocument();
 });

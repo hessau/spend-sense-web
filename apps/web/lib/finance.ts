@@ -109,6 +109,17 @@ export function openingBalanceErrors(
     ? new ApiError(0, { code: "form_validation", message: "Check the opening balances marked below.", fieldErrors })
     : undefined;
 }
+/** Whether choosing this account can keep the currency filter: no account, no currency, or an account that holds it. */
+export function holdsCurrency(
+  accounts: Array<{ id: number; currencies: Array<{ currency_id: number }> }>,
+  account: string,
+  currency: string | null,
+) {
+  if (!account || !currency) return true;
+  return !!accounts.find((a) => a.id === Number(account))?.currencies.some((c) => c.currency_id === Number(currency));
+}
+/** A total of nothing, however many zeros it is written with. */
+export const isZero = (amount: string) => /^-?(0+(\.0*)?|\.0+)$/.test(amount);
 /** The account type a new account starts with: an everyday one, before savings. */
 export function firstCashType(types: Array<{ id: number; category: string }>) {
   return (types.find((t) => t.category === "transactional") ?? types.find((t) => t.category === "savings"))?.id || 0;

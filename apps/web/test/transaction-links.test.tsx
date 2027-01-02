@@ -143,3 +143,23 @@ it.each([{ type: "adjustment" }, { is_opening_balance: true }])("is left out for
   await screen.findByRole("heading", { name: "Transaction details" });
   expect(screen.queryByRole("heading", { name: "Budget" })).not.toBeInTheDocument();
 });
+
+it("says how to count more of it when the rest fits no other item", async () => {
+  const rest = /No other planned item fits the rest/;
+  links = { unlinked_amount: "400", links: [food], linkable_items: [] };
+  show();
+  expect(await screen.findByText(rest)).toHaveTextContent("To count more of it for an item above, unlink it and link it again with the new amount.");
+  cleanup();
+  // Nothing is left, another item fits, or it has no link yet: nothing to explain.
+  for (const other of [
+    { unlinked_amount: "0", links: [food], linkable_items: [] },
+    { unlinked_amount: "400", links: [food], linkable_items: [home] },
+    { unlinked_amount: "1000", links: [], linkable_items: [] },
+  ]) {
+    links = other;
+    show();
+    await screen.findByText(/not linked$/);
+    expect(screen.queryByText(rest)).not.toBeInTheDocument();
+    cleanup();
+  }
+});

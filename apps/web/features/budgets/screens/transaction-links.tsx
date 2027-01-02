@@ -4,7 +4,7 @@ import { Button, Stack, Typography } from "@mui/material";
 import { ErrorNotice, Field, Panel, ResourceState, useResource, Validation } from "../../../components/finance/shared";
 import { FinalPayment } from "../../../components/finance/final-payment";
 import { useFinance } from "../../../components/finance/workspace";
-import { validAmount } from "../../../lib/finance";
+import { isZero, validAmount } from "../../../lib/finance";
 import { budgetApi } from "../api/budget-api";
 import type { NewLink } from "../api/models";
 import { explain } from "../logic/explain";
@@ -81,6 +81,10 @@ export function TransactionLinks({ transaction: { id, type, currency_id } }: { t
           </Stack>
         ) : <Typography color="text.secondary">Not linked to a planned item.</Typography>}
         <Typography>{show(unlinked_amount)} not linked</Typography>
+        {/* A transaction and an item have one link, so the rest cannot be added to the same item. */}
+        {links.length && !items.length && !linking.original && !isZero(unlinked_amount) ? (
+          <Typography color="text.secondary">No other planned item fits the rest. To count more of it for an item above, unlink it and link it again with the new amount.</Typography>
+        ) : null}
         <ErrorNotice error={notice || linking.error} />
         {view.error ? <ResourceState error={view.error} reload={view.reload} /> : null}
         {linking.original || items.length ? (

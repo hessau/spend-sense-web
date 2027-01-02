@@ -412,7 +412,8 @@ function TransferEditor({
           <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap" }}>
             {preview ? (
               <>
-                <Button variant="contained" disabled={busy} onClick={save}>
+                {/* The form above is locked during the review, so the focus goes to the next step. */}
+                <Button variant="contained" disabled={busy} onClick={save} autoFocus>
                   {busy
                     ? "Saving…"
                     : unknown
