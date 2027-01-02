@@ -119,7 +119,7 @@ export function holdsCurrency(
   return !!accounts.find((a) => a.id === Number(account))?.currencies.some((c) => c.currency_id === Number(currency));
 }
 /** A total of nothing, however many zeros it is written with. */
-export const isZero = (amount: string) => /^-?0*(\.0*)?$/.test(amount);
+export const isZero = (amount: string) => /^-?(0+(\.0*)?|\.0+)$/.test(amount);
 /** The account type a new account starts with: an everyday one, before savings. */
 export function firstCashType(types: Array<{ id: number; category: string }>) {
   return (types.find((t) => t.category === "transactional") ?? types.find((t) => t.category === "savings"))?.id || 0;

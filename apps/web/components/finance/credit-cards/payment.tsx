@@ -39,9 +39,9 @@ function PaymentForm({ statement }: { statement: Statement }) {
     transfer_date: date ? new Date(date).toISOString() : "",
     description
   };
-  // The API refuses more than is left, and its refusal reads as if the payment had been lost. Say it here instead.
+  // Only a hint beside the amount. The API decides whether the payment is accepted: what is left can have changed since this page was read.
   const over = !!statement.remaining_payment && isLower(statement.remaining_payment, amount);
-  const valid = !over && sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
+  const valid = sources.some((a) => a.id === source) && validAmount(amount, statement.decimal_places) && !!date && !!description.trim();
   const operation = useCardOperation<Record<string, unknown>, unknown>({
     scope: `card-payment:${statement.id}`,
     path: `statements/${statement.id}/payments`,
@@ -105,8 +105,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
         required
-        error={over}
-        helperText={over ? `This is more than is left to pay on this statement: ${statement.remaining_payment} ${statement.currency_code}.` : undefined}
+        helperText={over ? `This looks like more than is left to pay on this statement (${statement.remaining_payment} ${statement.currency_code}).` : undefined}
         slotProps={{ htmlInput: { inputMode: "decimal" } }}
       />
       <TextField
