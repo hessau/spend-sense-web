@@ -150,14 +150,17 @@ export function DashboardScreen() {
           <Typography component="h2" variant="h6">
             Income and expenses for this period
           </Typography>
-          {/* Adjustments and transfers are neither, so a period with only those has totals of zero. */}
+          {/* Adjustments and transfers are neither, so a period with only those has totals of zero.
+              A currency with nothing in this period says nothing: its balance is shown below. */}
           {result.value.period_totals.every((t) => isZero(t.income) && isZero(t.expenses)) ? (
             <Empty>
               No income or expenses in this period. Add a transaction or change
               the filters.
             </Empty>
           ) : (
-            result.value.period_totals.map((t) => (
+            result.value.period_totals
+              .filter((t) => !isZero(t.income) || !isZero(t.expenses))
+              .map((t) => (
               <Panel key={t.currency_id}>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={4}>
                   <Box>

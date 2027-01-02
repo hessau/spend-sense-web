@@ -80,3 +80,17 @@ test("an account's header says its type once, and its names stop at what the API
   await expect(page.getByRole("textbox", { name: "Account name", exact: true })).toHaveAttribute("maxlength", "150");
   await expect(page.getByRole("textbox", { name: "Alias (optional)", exact: true })).toHaveAttribute("maxlength", "50");
 });
+
+test("the period shows only the currencies that had income or expenses in it", async ({ page }) => {
+  const wallet = await account(page.request, "Both currencies", { MXN: "500", USD: "20" });
+  const { currency } = await reference(page.request);
+  await api<TransactionResponse>(page.request, "transactions", { account_id: wallet.id, currency_id: currency("MXN"), type: "expense", amount: "30",
+    category_id: 6, transaction_date: now(), description: "Lunch" });
+  await page.goto("/dashboard");
+  await expect(page.getByText("Expenses · MXN", { exact: true })).toBeVisible();
+  // USD holds money but nothing happened in the period, so "+USD 0.00 / −USD 0.00" says nothing.
+  await expect(page.getByText("Income · USD", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Expenses · USD", { exact: true })).toHaveCount(0);
+  // Its balance is still shown, so the money is not hidden.
+  await expect(page.getByText("Current balance · USD", { exact: true })).toBeVisible();
+});
