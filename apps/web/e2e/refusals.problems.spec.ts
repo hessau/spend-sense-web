@@ -79,4 +79,28 @@ test.describe("a transfer", () => {
     await field(page, "Description (optional)").fill("x".repeat(320));
     await expect(field(page, "Description (optional)")).toHaveValue("x".repeat(300));
   });
+  // Requirement 8.7 and FE-12: an exchange inside one account is a real movement of money.
+  test("exchanges currencies inside one account", async ({ page }) => {
+    await page.goto("/transfers/new");
+    await choose(page, "Source account", "Pesos and dollars");
+    await choose(page, "Destination account", "Pesos and dollars");
+    await choose(page, "Destination currency", "USD");
+    await field(page, "Source amount").fill("400");
+    await field(page, "Destination amount").fill("20");
+    await field(page, "Exchange rate").fill("0.05");
+    await page.getByRole("button", { name: "Review transfer" }).click();
+    await page.getByRole("button", { name: "Confirm transfer" }).click();
+    await expect(page).toHaveURL(/\/transactions/);
+    await page.goto("/accounts");
+    await expect(page.getByText(/MXN\s*19,600\.00/)).toBeVisible();
+    await expect(page.getByText(/USD\s*30\.00/)).toBeVisible();
+  });
+  // The same account and the same currency moves nothing, so it is still refused.
+  test("will not move money from a currency to itself", async ({ page }) => {
+    await page.goto("/transfers/new");
+    await choose(page, "Source account", "Pesos and dollars");
+    await choose(page, "Destination account", "Pesos and dollars");
+    await field(page, "Source amount").fill("400");
+    await expect(page.getByRole("button", { name: "Review transfer" })).toBeDisabled();
+  });
 });
