@@ -144,7 +144,7 @@ export function DatePicker({ label, value, onChange, mode = "date", locale, min,
           <TextField select label="Month" size="small" value={view.month} onChange={(event) => changeMonth(view.year, Number(event.target.value))} slotProps={{ select: { native: true } }} sx={{ flex: 1 }}>
             {Array.from({ length: 12 }, (_, month) => <option key={month} value={month} disabled={!monthAllowed(view.year, month)}>{shortMonth.format(dateInMonth(view.year, month, 1))}</option>)}
           </TextField>
-          {!yearless ? <TextField label="Year" type="number" size="small" value={yearText} error={yearText !== String(view.year)} onBlur={() => setYearText(String(view.year))} onChange={(event) => {
+          {!yearless ? <TextField label="Year" type="number" size="small" value={yearText} error={/^\d{4}$/.test(yearText) && yearText !== String(view.year)} onBlur={() => setYearText(String(view.year))} onChange={(event) => {
             setYearText(event.target.value);
             const year = Number(event.target.value); if (/^\d{4}$/.test(event.target.value) && year >= 1000 && year <= 9999) changeMonth(year, view.month);
           }} slotProps={{ htmlInput: { min: 1000, max: 9999 } }} sx={{ width: 90 }} /> : null}
