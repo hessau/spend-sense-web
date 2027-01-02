@@ -191,6 +191,24 @@ it("moves to the new month when the shown one has ended", async () => {
   expect(await screen.findByText("marzo de 2027")).toBeInTheDocument();
 });
 
+it("says the app is still in the month when only this device's clock has moved on", async () => {
+  // The device is in February; the API is still in January, as a wrongly set clock or the first
+  // minutes of a month can leave it.
+  vi.setSystemTime(new Date("2027-02-02T12:00:00Z"));
+  month = forecast;
+  show();
+  expect(await screen.findByText("enero de 2027 has ended. These are its last figures.")).toBeInTheDocument();
+  // The API answers with the same month, so the old button could never do anything.
+  await press("Show febrero de 2027");
+  expect(await screen.findByText("The app is still in enero de 2027, although this device's clock says febrero de 2027.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Show febrero de 2027" })).not.toBeInTheDocument();
+  // It can still be checked again, and it moves as soon as the API does.
+  month = { ...forecast, month: "2027-02" };
+  await press("Check again");
+  expect(await screen.findByText(/This month ends on 28/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^(Show|Check)/ })).not.toBeInTheDocument();
+});
+
 it("keeps the figures and offers to try again when loading them again fails", async () => {
   month = forecast;
   show();
