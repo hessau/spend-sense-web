@@ -11,11 +11,12 @@ const mocks = vi.hoisted(() => ({
   data: vi.fn(),
   request: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
   refresh: vi.fn(),
   params: new URLSearchParams(),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mocks.push, replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace, refresh: vi.fn() }),
   useSearchParams: () => mocks.params,
   usePathname: () => "/transactions",
 }));
@@ -74,7 +75,7 @@ async function fillExpense() {
 
 afterEach(cleanup);
 beforeEach(() => {
-  for (const mock of [mocks.data, mocks.request, mocks.push, mocks.refresh]) mock.mockReset();
+  for (const mock of [mocks.data, mocks.request, mocks.push, mocks.replace, mocks.refresh]) mock.mockReset();
   mocks.params = new URLSearchParams();
   sessionStorage.clear();
 });
@@ -137,6 +138,77 @@ describe("editing", () => {
       },
     });
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an edit address", () => {
+  it("opens the transfer form, and Cancel returns to the details", async () => {
+    mocks.params = new URLSearchParams("returnTo=/accounts/1&edit=1");
+    mocks.data.mockImplementation(async (path: string) =>
+      path === "transfers/3" ? transfer : { ...expense, type: "transfer_out", category_id: null, transfer_id: 3 });
+    show(<TransactionDetail id="7" />);
+    expect(await screen.findByRole("button", { name: "Review transfer" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/transactions/7?returnTo=%2Faccounts%2F1");
+  });
+
+  it("says so, and shows the details, when the transaction cannot be edited", async () => {
+    mocks.params = new URLSearchParams("edit=1");
+    mocks.data.mockResolvedValue({ ...expense, is_opening_balance: true });
+    show(<TransactionDetail id="7" />);
+    expect(await screen.findByText("An opening balance cannot be edited. These are its details.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Transaction details" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save transaction" })).not.toBeInTheDocument();
+  });
+
+  it("says nothing on the details page itself", async () => {
+    mocks.data.mockResolvedValue({ ...expense, is_opening_balance: true });
+    show(<TransactionDetail id="7" />);
+    await screen.findByRole("heading", { name: "Transaction details" });
+    expect(screen.queryByText(/cannot be edited/)).not.toBeInTheDocument();
+  });
+});
+
+describe("the kind of a new transaction", () => {
+  const chooseType = async (name: string) => {
+    await userEvent.click(screen.getByRole("combobox", { name: "Transaction type" }));
+    await userEvent.click(await screen.findByRole("option", { name }));
+  };
+
+  it("is in the address, stays above the transfer form, and brings back what was typed", async () => {
+    mocks.params = new URLSearchParams("returnTo=/accounts/1");
+    show(<TransactionForm />);
+    await userEvent.type(screen.getByLabelText(/Amount/), "80.25");
+    await chooseType("transfer");
+    expect(mocks.replace).toHaveBeenLastCalledWith("/transactions/new?returnTo=%2Faccounts%2F1&type=transfer", { scroll: false });
+    expect(await screen.findByRole("button", { name: "Review transfer" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Transaction type" })).toHaveTextContent("transfer");
+    await chooseType("expense");
+    expect(mocks.replace).toHaveBeenLastCalledWith("/transactions/new?returnTo=%2Faccounts%2F1&type=expense", { scroll: false });
+    expect(screen.getByLabelText(/Amount/)).toHaveValue("80.25");
+  });
+
+  it("does not leave the address of an edit", async () => {
+    show(<TransactionForm transaction={expense as never} />);
+    await chooseType("income");
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("returns from a transfer to an original whose outcome is unknown, and cannot send another", async () => {
+    mocks.data.mockRejectedValueOnce(lost());
+    const first = show(<TransactionForm />);
+    await fillExpense();
+    await click("Save transaction");
+    await screen.findByRole("button", { name: "Retry original request" });
+    expect(screen.getByRole("combobox", { name: "Transaction type" })).toHaveAttribute("aria-disabled", "true");
+    first.unmount();
+    mocks.params = new URLSearchParams("type=transfer");
+    show(<TransactionForm />);
+    await screen.findByRole("button", { name: "Review transfer" });
+    await chooseType("expense");
+    expect(await screen.findByRole("button", { name: "Retry original request" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Amount/)).toHaveValue("80.25");
+    expect(screen.getByLabelText(/Amount/)).toBeDisabled();
+    expect(mocks.data).toHaveBeenCalledTimes(1);
   });
 });
 
