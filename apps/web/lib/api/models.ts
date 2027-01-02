@@ -1,6 +1,8 @@
 // Derived from the local Scalar API schema. Money stays in decimal strings.
 export type AccountBalance = {
   account_id: number;
+  /** False for a closed or deactivated account: listed, but not in the per-currency totals. */
+  active: boolean;
   balance: string;
   currency_code: string;
   currency_id: number;

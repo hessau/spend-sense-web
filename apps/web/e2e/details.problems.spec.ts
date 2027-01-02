@@ -80,3 +80,19 @@ test("an account's header says its type once, and its names stop at what the API
   await expect(page.getByRole("textbox", { name: "Account name", exact: true })).toHaveAttribute("maxlength", "150");
   await expect(page.getByRole("textbox", { name: "Alias (optional)", exact: true })).toHaveAttribute("maxlength", "50");
 });
+
+test("a closed account is still listed under the balances, marked, and out of the totals", async ({ page }) => {
+  await account(page.request, "Still open", { MXN: "100" });
+  const shut = await account(page.request, "Shut", { MXN: "100" });
+  await api(page.request, `accounts/${shut.id}/close`, {});
+  await page.goto("/dashboard");
+  const main = page.locator("main");
+  await expect(page.getByRole("heading", { name: "Account balances" })).toBeVisible();
+  // Its history still counts in the period, so the money has somewhere to be traced to.
+  await expect(main).toContainText("Shut");
+  await expect(main).toContainText("Closed");
+  await expect(main).toContainText("Still open");
+  // Only money that can still be spent is summed: one account of MXN 100, not two.
+  await expect(main).toContainText("Current balance · MXN");
+  await expect(main).not.toContainText("MXN 200.00");
+});

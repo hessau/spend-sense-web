@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { data } from "../../lib/api/browser";
 import type { SummaryResponse } from "../../lib/api/models";
@@ -237,10 +237,24 @@ export function DashboardScreen() {
                   spacing={2}
                   sx={{ justifyContent: "space-between" }}
                 >
-                  <Button component={Link} href={`/accounts/${c.account_id}`}>
-                    {accounts.find((a) => a.id === c.account_id)?.name ||
-                      `Account ${c.account_id}`}
-                  </Button>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Button component={Link} href={`/accounts/${c.account_id}`}>
+                      {accounts.find((a) => a.id === c.account_id)?.name ||
+                        `Account ${c.account_id}`}
+                    </Button>
+                    {/* Its history still counts in the period, so it is shown rather than dropped.
+                        The account itself says whether it is closed or only deactivated. */}
+                    {c.active ? null : (
+                      <Chip
+                        size="small"
+                        label={
+                          accounts.find((a) => a.id === c.account_id)?.status === "closed"
+                            ? "Closed"
+                            : "Inactive"
+                        }
+                      />
+                    )}
+                  </Stack>
                   <Typography>
                     {money(c.balance, c.currency_code, decimals(c.currency_id))}
                   </Typography>
