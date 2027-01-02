@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
@@ -33,7 +33,14 @@ import {
 } from "./shared";
 
 type Recovery = PendingOperation<CreateTransfer>;
-export function TransferForm({ transfer }: { transfer?: TransferResponse }) {
+type Props = {
+  transfer?: TransferResponse;
+  /** Shown first in a new transfer, to go back to another kind of transaction. */
+  typeSelect?: ReactNode;
+  /** Where Cancel goes instead of the list: the details, when editing. */
+  cancelHref?: string;
+};
+export function TransferForm({ transfer, typeSelect, cancelHref }: Props) {
   const { userId } = useFinance();
   const storageKey = `spendsense:transfer:${userId}:${transfer?.id || "new"}`;
   const recovery = useResource(
@@ -49,6 +56,8 @@ export function TransferForm({ transfer }: { transfer?: TransferResponse }) {
   return (
     <TransferEditor
       transfer={transfer}
+      typeSelect={typeSelect}
+      cancelHref={cancelHref}
       storageKey={storageKey}
       recovered={recovery.value.pending}
     />
@@ -56,10 +65,11 @@ export function TransferForm({ transfer }: { transfer?: TransferResponse }) {
 }
 function TransferEditor({
   transfer,
+  typeSelect,
+  cancelHref,
   storageKey,
   recovered,
-}: {
-  transfer?: TransferResponse;
+}: Props & {
   storageKey: string;
   recovered?: Recovery;
 }) {
@@ -248,6 +258,7 @@ function TransferEditor({
             sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}
           >
             <Stack spacing={3}>
+              {typeSelect}
               <Box
                 sx={{
                   display: "grid",
@@ -424,7 +435,7 @@ function TransferEditor({
                 Review transfer
               </Button>
             )}
-            <Button component={Link} href={back} disabled={busy || unknown}>
+            <Button component={Link} href={cancelHref ?? back} disabled={busy || unknown}>
               Cancel
             </Button>
           </Stack>

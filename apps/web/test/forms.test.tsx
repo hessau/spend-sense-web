@@ -334,6 +334,15 @@ describe("gated loading and history", () => {
       screen.queryByRole("button", { name: "Complete profile" }),
     ).not.toBeInTheDocument();
   });
+  it("adds a transaction from a filtered list with the way back to those filters", async () => {
+    mocks.params = new URLSearchParams("account_id=1&type=expense");
+    mocks.data.mockResolvedValue({ data: [], pagination: { limit: 20, offset: 0, has_more: false } });
+    show(<TransactionsScreen />);
+    const add = await screen.findByRole("link", { name: "Add transaction" });
+    const address = new URL(add.getAttribute("href")!, "http://app");
+    expect(address.pathname).toBe("/transactions/new");
+    expect(address.searchParams.get("returnTo")).toBe("/transactions?account_id=1&type=expense");
+  });
   it("combines history filters and pagination using API parameter names", async () => {
     mocks.params = new URLSearchParams(
       "account_id=1&currency_id=2&type=expense&category_id=2&from=2026-11-01&offset=20",

@@ -175,7 +175,11 @@ export function TransactionsScreen() {
         title="Transactions"
         description="Follow income, expenses, transfers, and balance corrections."
         actions={
-          <Button component={Link} href="/transactions/new" variant="contained">
+          <Button
+            component={Link}
+            href={`/transactions/new?returnTo=${encodeURIComponent(`/transactions?${params}`)}`}
+            variant="contained"
+          >
             Add transaction
           </Button>
         }
@@ -313,8 +317,11 @@ function recoverDraft(storageKey: string): {
 }
 export function TransactionForm({
   transaction,
+  cancelHref,
 }: {
   transaction?: TransactionResponse;
+  /** Where Cancel goes instead of the list: the details, when editing. */
+  cancelHref?: string;
 }) {
   const { accounts, currencies, categories, refresh, cardsEnabled, userId } = useFinance();
   const params = useSearchParams();
@@ -322,11 +329,9 @@ export function TransactionForm({
   // Only creating can record something twice. The original stays in this tab until its outcome is
   // known, because an expired session leaves this page to sign in again.
   const storageKey = operationStorageKey(userId, "transaction:new");
-  const [recovery] = useState(() =>
-    transaction || params.get("type") === "transfer"
-      ? {}
-      : recoverDraft(storageKey),
-  );
+  // Read also when the address asks for a transfer: the type can be changed back here, and the
+  // form it returns to must still hold an original whose outcome is unknown.
+  const [recovery] = useState(() => (transaction ? {} : recoverDraft(storageKey)));
   const recovered = recovery.pending;
   const initial = recovered?.payload || transaction;
   const available = accounts.filter((a) => a.status === "active");
@@ -347,8 +352,11 @@ export function TransactionForm({
     // The same list the Account select shows below.
     (planned ? available.filter(fitsPlanned) : available)[0]?.id ||
     0;
+  // A kept original does not get in the way of a transfer that was asked for.
   const [type, setType] = useState<string>(
-    initial?.type || params.get("type") || "expense",
+    !transaction && params.get("type") === "transfer"
+      ? "transfer"
+      : initial?.type || params.get("type") || "expense",
   );
   const [accountId, setAccount] = useState(first);
   const [currencyId, setCurrency] = useState(
@@ -384,7 +392,32 @@ export function TransactionForm({
   const original = useRef<Record<string, unknown> | null>(
     recovered?.payload || null,
   );
-  if (type === "transfer") return <TransferForm />;
+  const types = budgetItem
+    ? [type]
+    : transaction
+      ? ["income", "expense", "adjustment"]
+      : ["income", "expense", "transfer", "adjustment"];
+  // The address says which form this is, so Back and a reload return to it. What was typed in
+  // the other form stays in this component, and comes back with the type.
+  function changeType(next: string) {
+    setType(next);
+    setCategory("");
+    if (transaction) return;
+    const address = new URLSearchParams(params);
+    address.set("type", next);
+    router.replace(`/transactions/new?${address}`, { scroll: false });
+  }
+  const typeSelect = (
+    <Select
+      label="Transaction type"
+      value={type}
+      onChange={changeType}
+      required
+      disabled={type !== "transfer" && unknown}
+      options={types.map((t) => ({ id: t, name: t }))}
+    />
+  );
+  if (type === "transfer") return <TransferForm typeSelect={typeSelect} />;
   if (recovery.error) return <ErrorNotice error={recovery.error} />;
   const account = accounts.find((a) => a.id === accountId);
   const currency = currencies.find((c) => c.id === currencyId);
@@ -527,21 +560,7 @@ export function TransactionForm({
             sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}
           >
             <Stack spacing={3}>
-              <Select
-                label="Transaction type"
-                value={type}
-                onChange={(v) => {
-                  setType(v);
-                  setCategory("");
-                }}
-                required
-                options={(budgetItem
-                  ? [type]
-                  : transaction
-                  ? ["income", "expense", "adjustment"]
-                  : ["income", "expense", "transfer", "adjustment"]
-                ).map((t) => ({ id: t, name: t }))}
-              />
+              {typeSelect}
               <Select
                 label="Account"
                 value={accountId || ""}
@@ -667,7 +686,7 @@ export function TransactionForm({
                   ? "Retry original request"
                   : "Save transaction"}
             </Button>
-            <Button component={Link} href={back} disabled={busy || unknown}>
+            <Button component={Link} href={cancelHref ?? back} disabled={busy || unknown}>
               Cancel
             </Button>
           </Stack>
@@ -691,7 +710,6 @@ export function TransactionDetail({
       : undefined;
     return { transaction, transfer };
   }, [id], ["transactions"]);
-  const [edit, setEdit] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -699,6 +717,13 @@ export function TransactionDetail({
   const router = useRouter();
   const params = useSearchParams();
   const back = safeReturn(params.get("returnTo"));
+  // Editing is part of the address, so Back returns to the details and a reload stays in the form.
+  const address = (edit: boolean) => {
+    const next = new URLSearchParams(params);
+    if (edit) next.set("edit", "1");
+    else next.delete("edit");
+    return `/transactions/${id}${next.size ? `?${next}` : ""}`;
+  };
   if (!result.value)
     return <ResourceState error={result.error} reload={result.reload} />;
   const { transaction: t, transfer } = result.value;
@@ -706,11 +731,13 @@ export function TransactionDetail({
   const capabilities = transfer ? (transfer as CardTransfer).capabilities : (t as CardTransaction).capabilities;
   const canEdit = !touchesCard || capabilities?.edit.allowed === true;
   const canDelete = !touchesCard || capabilities?.delete.allowed === true;
-  if (edit)
+  const editAsked = params.get("edit") === "1";
+  const editable = canEdit && !t.is_opening_balance;
+  if (editAsked && editable)
     return transfer ? (
-      <TransferForm transfer={transfer} />
+      <TransferForm transfer={transfer} cancelHref={address(false)} />
     ) : (
-      <TransactionForm transaction={t} />
+      <TransactionForm transaction={t} cancelHref={address(false)} />
     );
   const code = (id: number) =>
     currencies.find((c) => c.id === id)?.code ||
@@ -733,7 +760,7 @@ export function TransactionDetail({
             </Button>
             {!t.is_opening_balance ? (
               <>
-                <Button disabled={!canEdit} onClick={() => setEdit(true)}>
+                <Button disabled={!canEdit} onClick={() => router.push(address(true))}>
                   Edit {transfer ? "transfer" : "transaction"}
                 </Button>
                 <Button color="error" disabled={!canDelete} onClick={() => setConfirm(true)}>
@@ -744,6 +771,14 @@ export function TransactionDetail({
           </>
         }
       />
+      {/* An edit address that was kept or shared, for something that cannot be edited. */}
+      {editAsked && !editable ? (
+        <Alert severity="warning">
+          {t.is_opening_balance
+            ? "An opening balance cannot be edited. These are its details."
+            : `This ${transfer ? "transfer" : "transaction"} cannot be edited. These are its details.`}
+        </Alert>
+      ) : null}
       {touchesCard && (!canEdit || !canDelete) ? <Alert severity="info">{capabilities?.edit.reason || capabilities?.delete.reason || "Card purchase and allocated-payment changes follow server lifecycle rules. Unsupported corrections are unavailable."}</Alert> : null}
       {((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id) ? <Button component={Link} href={`/accounts/${t.account_id}/installments/${((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id)}`}>View installment plan</Button> : null}
       {transfer ? (
