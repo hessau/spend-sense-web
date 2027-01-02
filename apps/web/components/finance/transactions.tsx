@@ -329,11 +329,9 @@ export function TransactionForm({
   // Only creating can record something twice. The original stays in this tab until its outcome is
   // known, because an expired session leaves this page to sign in again.
   const storageKey = operationStorageKey(userId, "transaction:new");
-  const [recovery] = useState(() =>
-    transaction || params.get("type") === "transfer"
-      ? {}
-      : recoverDraft(storageKey),
-  );
+  // Read also when the address asks for a transfer: the type can be changed back here, and the
+  // form it returns to must still hold an original whose outcome is unknown.
+  const [recovery] = useState(() => (transaction ? {} : recoverDraft(storageKey)));
   const recovered = recovery.pending;
   const initial = recovered?.payload || transaction;
   const available = accounts.filter((a) => a.status === "active");
@@ -354,8 +352,11 @@ export function TransactionForm({
     // The same list the Account select shows below.
     (planned ? available.filter(fitsPlanned) : available)[0]?.id ||
     0;
+  // A kept original does not get in the way of a transfer that was asked for.
   const [type, setType] = useState<string>(
-    initial?.type || params.get("type") || "expense",
+    !transaction && params.get("type") === "transfer"
+      ? "transfer"
+      : initial?.type || params.get("type") || "expense",
   );
   const [accountId, setAccount] = useState(first);
   const [currencyId, setCurrency] = useState(
@@ -412,6 +413,7 @@ export function TransactionForm({
       value={type}
       onChange={changeType}
       required
+      disabled={type !== "transfer" && unknown}
       options={types.map((t) => ({ id: t, name: t }))}
     />
   );
@@ -729,7 +731,9 @@ export function TransactionDetail({
   const capabilities = transfer ? (transfer as CardTransfer).capabilities : (t as CardTransaction).capabilities;
   const canEdit = !touchesCard || capabilities?.edit.allowed === true;
   const canDelete = !touchesCard || capabilities?.delete.allowed === true;
-  if (params.get("edit") === "1" && canEdit && !t.is_opening_balance)
+  const editAsked = params.get("edit") === "1";
+  const editable = canEdit && !t.is_opening_balance;
+  if (editAsked && editable)
     return transfer ? (
       <TransferForm transfer={transfer} cancelHref={address(false)} />
     ) : (
@@ -767,6 +771,14 @@ export function TransactionDetail({
           </>
         }
       />
+      {/* An edit address that was kept or shared, for something that cannot be edited. */}
+      {editAsked && !editable ? (
+        <Alert severity="warning">
+          {t.is_opening_balance
+            ? "An opening balance cannot be edited. These are its details."
+            : `This ${transfer ? "transfer" : "transaction"} cannot be edited. These are its details.`}
+        </Alert>
+      ) : null}
       {touchesCard && (!canEdit || !canDelete) ? <Alert severity="info">{capabilities?.edit.reason || capabilities?.delete.reason || "Card purchase and allocated-payment changes follow server lifecycle rules. Unsupported corrections are unavailable."}</Alert> : null}
       {((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id) ? <Button component={Link} href={`/accounts/${t.account_id}/installments/${((t as CardTransaction).installment_plan?.id ?? (t as CardTransaction).installment_plan_id)}`}>View installment plan</Button> : null}
       {transfer ? (
