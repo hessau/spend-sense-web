@@ -1,3 +1,4 @@
+import { getWebConfig } from "./env";
 import { ApiError } from "./api/client";
 export function validAmount(value: string, decimals: number, positive = true) {
   if (!/^-?\d+(\.\d+)?$/.test(value)) return false;
@@ -9,7 +10,7 @@ export function money(
   value: string,
   code: string,
   decimals = 2,
-  locale = process.env.NEXT_PUBLIC_DEFAULT_LOCALE || "es-MX",
+  locale = getWebConfig().locale,
 ) {
   return new Intl.NumberFormat(locale, {
     style: "currency",

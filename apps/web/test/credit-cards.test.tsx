@@ -146,6 +146,20 @@ describe("card presentation", () => {
     expect(() => billingDate("2026-02-30")).toThrow();
     expect(() => billingDate("2026-11-20T00:00:00Z")).toThrow();
   });
+  it("takes its language from the one setting, not from a value of its own", () => {
+    // It used to be pinned to es-MX, so card dates stayed Spanish on an English screen.
+    const before = process.env.NEXT_PUBLIC_DEFAULT_LOCALE;
+    try {
+      process.env.NEXT_PUBLIC_DEFAULT_LOCALE = "en-US";
+      expect(billingDate("2026-11-20")).toBe("Nov 20, 2026");
+      process.env.NEXT_PUBLIC_DEFAULT_LOCALE = "es-MX";
+      expect(billingDate("2026-11-20")).toBe("20 nov 2026");
+    } finally {
+      // Assigning undefined would leave the string "undefined", which is not a locale.
+      if (before === undefined) delete process.env.NEXT_PUBLIC_DEFAULT_LOCALE;
+      else process.env.NEXT_PUBLIC_DEFAULT_LOCALE = before;
+    }
+  });
 });
 
 function OperationHarness() {
