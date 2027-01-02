@@ -1208,7 +1208,7 @@ Resolve these before implementing the affected behavior:
 4. Which default income and expense categories should be seeded?
 5. Should duplicate user category names be prohibited case-insensitively?
 6. Which timezone determines transaction dates and reporting periods?
-7. Resolved in favor of BE-10: a user may exchange currencies within the same account. Only identical source and destination account-currency pairs are rejected.
+7. Resolved (BE-10, 2026-11-13; revised 2027-01-02): a user may exchange currencies within the same account. Only the same account with the same currency is rejected, because such a transfer moves nothing.
 
 ## 17. Data-model reference
 
