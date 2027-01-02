@@ -61,6 +61,28 @@ function PaymentForm({ statement }: { statement: Statement }) {
   }, [statement.id, statement.version, statement.remaining_payment, JSON.stringify(payload), valid], ["cards", "statements"]);
   const reviewIdentity = JSON.stringify({ payload, preview: preview.value });
   const reviewing = reviewed === reviewIdentity;
+  // Another tab or device may have paid between the review and the confirmation. The contract
+  // allows that to invalidate the review, so the figures are asked for again before committing.
+  const [moved, setMoved] = useState(false);
+  async function confirmPayment() {
+    setMoved(false);
+    let fresh;
+    try {
+      fresh = await cardApi.paymentPreview(statement.id, { source_account_id: source, amount, transfer_date: payload.transfer_date });
+    } catch {
+      // The check could not be made, so the figures on screen cannot be trusted either.
+      setMoved(true);
+      setReviewed(undefined);
+      return;
+    }
+    if (JSON.stringify(fresh) !== JSON.stringify(preview.value)) {
+      setMoved(true);
+      setReviewed(undefined);
+      preview.reload();
+      return;
+    }
+    await operation.submit(payload);
+  }
   if (statement.status !== "closed" || !statement.capabilities.record_payment.allowed) return <Stack spacing={2}>
     <Alert severity="info">
       {statement.capabilities.record_payment.reason || "Payments can only be recorded for an eligible closed statement."}
@@ -74,6 +96,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
     sx={{ maxWidth: 720 }}
     onSubmit={(event) => {
       event.preventDefault();
+      setMoved(false);
       if (preview.value && valid) setReviewed(reviewIdentity);
     }}
   >
@@ -140,6 +163,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
     </ReadResult> : null}
     {operation.pending ? <Typography>Original payment: {String(operation.pending.payload.amount)} {statement.currency_code} from account {String(operation.pending.payload.source_account_id)}.</Typography> : null}
     {operation.notice}
+    {moved ? <Alert severity="warning">What is left to pay changed after you reviewed this payment, so it was not recorded. The figures above are the current ones. Review them again before confirming.</Alert> : null}
     {reviewing ? <>
       <Alert severity="info">Review both account effects and the intended allocation above before confirming.</Alert>
       <Stack direction="row" spacing={2}>
@@ -147,7 +171,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
         <Button
           variant="contained"
           disabled={operation.locked || !preview.value}
-          onClick={() => void operation.submit(payload)}
+          onClick={() => void confirmPayment()}
         >Confirm payment</Button>
       </Stack>
     </> : <Button
