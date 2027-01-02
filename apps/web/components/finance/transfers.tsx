@@ -69,10 +69,12 @@ function TransferEditor({
   const router = useRouter();
   const back = safeReturn(params.get("returnTo"));
   const available = accounts.filter((a) => a.status === "active" && (cardsEnabled || a.category !== "credit"));
+  // A card cannot be the source, so the first choice comes from the list the select shows.
+  const sources = available.filter((a) => a.category !== "credit");
   const initialSource =
     initial?.source_account_id ||
     Number(params.get("account_id")) ||
-    available[0]?.id ||
+    sources[0]?.id ||
     0;
   const initialDestination =
     initial?.destination_account_id ||
@@ -266,7 +268,7 @@ function TransferEditor({
                       setSource(id);
                       setSourceCurrency(primary(id));
                     }}
-                    options={available.filter((a) => a.category !== "credit")}
+                    options={sources}
                   />
                   <Select
                     label="Source currency"

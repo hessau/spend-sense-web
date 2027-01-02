@@ -241,6 +241,8 @@ test.describe("first-user onboarding", () => {
     const next = page.getByRole("button", { name: "Continue", exact: true });
     await next.click();
     await expect(page.getByRole("heading", { name: "Currencies and opening balances", exact: true })).toBeVisible();
+    // No currency is chosen for the person, so they choose one.
+    await page.getByRole("checkbox", { name: /^MXN/ }).check();
     await next.click();
     await expect(page.getByRole("heading", { name: "Review your account", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Create account", exact: true }).click();
