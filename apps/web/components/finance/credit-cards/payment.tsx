@@ -5,7 +5,8 @@ import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { cardApi } from "../../../lib/credit-cards/api";
 import type { Statement } from "../../../lib/credit-cards/models";
-import { isLower, isZero, localDateTime, validAmount } from "../../../lib/finance";
+import { isLower, isZero, validAmount } from "../../../lib/finance";
+import { instantAt, wallTime } from "../../../lib/reporting-zone";
 import { cardMutationResources, refreshFinancialResources } from "../../../lib/financial-refresh";
 import { useFinance } from "../workspace";
 import { useResource } from "../shared";
@@ -25,18 +26,18 @@ function PaymentLoader({ accountId, statementId }: { accountId: string; statemen
   </ReadResult>;
 }
 function PaymentForm({ statement }: { statement: Statement }) {
-  const { accounts } = useFinance();
+  const { accounts, timezone } = useFinance();
   const router = useRouter();
   const sources = accounts.filter((a) => a.id !== statement.account_id && a.status === "active" && a.category !== "credit" && a.currencies.some((c) => c.currency_id === statement.currency_id && c.status === "active"));
   const [source, setSource] = useState(sources[0]?.id || 0);
   const [amount, setAmount] = useState(statement.remaining_payment ?? "");
-  const [date, setDate] = useState(localDateTime());
+  const [date, setDate] = useState(() => wallTime(timezone));
   const [description, setDescription] = useState("Card payment");
   const [reviewed, setReviewed] = useState<string>();
   const payload = {
     source_account_id: source,
     amount,
-    transfer_date: date ? new Date(date).toISOString() : "",
+    transfer_date: date ? instantAt(timezone, date) : "",
     description
   };
   // Only a hint beside the amount. The API decides whether the payment is accepted: what is left can have changed since this page was read.
@@ -112,6 +113,7 @@ function PaymentForm({ statement }: { statement: Statement }) {
       <TextField
         type="datetime-local"
         label="Payment date"
+        helperText={timezone ? `The time in ${timezone}, your saved time zone.` : undefined}
         value={date}
         onChange={(e) => setDate(e.target.value)}
         required

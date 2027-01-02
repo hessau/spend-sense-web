@@ -5,6 +5,7 @@ import { Box, Button, Stack, TextField, Typography } from "@mui/material";
 import { PageHeader } from "@spendsense/financial-components";
 import { data } from "../../lib/api/browser";
 import type { SummaryResponse } from "../../lib/api/models";
+import { wallTime } from "../../lib/reporting-zone";
 import { backwardsPeriod, dateQuery, endsBeforeStart, holdsCurrency, isZero, money } from "../../lib/finance";
 import { useFinance } from "./workspace";
 import { Empty, Panel, ResourceState, Select, useResource } from "./shared";
@@ -12,17 +13,15 @@ import { TransactionCards } from "./transactions";
 import { UpcomingCardPayments } from "./credit-cards/dashboard";
 import { isCard } from "../../lib/credit-cards/api";
 export function DashboardScreen() {
-  const { accounts, currencies } = useFinance();
+  const { accounts, currencies, timezone } = useFinance();
   const [account, setAccount] = useState("");
   const [currency, setCurrency] = useState("");
-  const [from, setFrom] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  });
+  // The month it is now where the person's days are counted.
+  const [from, setFrom] = useState(() => `${wallTime(timezone).slice(0, 7)}-01`);
   const [to, setTo] = useState("");
   // The API refuses a period that ends before it starts, so it is not asked for one.
   const backwards = endsBeforeStart(from, to);
-  const query = dateQuery(from, backwards ? "" : to);
+  const query = dateQuery(from, backwards ? "" : to, timezone);
   if (account) query.set("account_id", account);
   if (currency) query.set("currency_id", currency);
   const result = useResource(
@@ -117,9 +116,10 @@ export function DashboardScreen() {
         <>
           <Typography variant="body2" color="text.secondary">
             Period filters affect income, expenses, category spending, and
-            recent transactions. Balances show the current ledger. Reporting
-            timezone: {result.value.timezone}; selected dates use your local
-            timezone.
+            recent transactions. Balances show the current ledger.{" "}
+            {timezone
+              ? `Time zone: ${timezone}. The dates you choose are days in it.`
+              : `Reporting timezone: ${result.value.timezone}; selected dates use your local timezone.`}
           </Typography>
           <Box
             sx={{

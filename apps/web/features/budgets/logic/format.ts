@@ -22,7 +22,7 @@ export const monthsFrom = (month: string, count: number) => Array.from({ length:
 export const rhythms = { month: "Every month", half_month: "Twice a month", year: "Every year" } as const;
 
 export function useBudgetFormat() {
-  const { currencies } = useFinance();
+  const { currencies, timezone } = useFinance();
   const { locale } = useFinancialFormatting();
   /** From 1 to 12. */
   const monthName = (month: number) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long" }).format(noon(`2024-${String(month).padStart(2, "0")}-01`));
@@ -39,7 +39,7 @@ export function useBudgetFormat() {
     month: (month: string) =>
       new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" }).format(noon(`${month}-01`)),
     /** A moment in the person's own time, as on the transaction pages. */
-    moment: (moment: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(moment)),
+    moment: (moment: string) => new Intl.DateTimeFormat(locale, { timeZone: timezone ?? undefined, day: "numeric", month: "short", year: "numeric" }).format(new Date(moment)),
     day: (day: string) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "short" }).format(noon(day)),
   };
 }
