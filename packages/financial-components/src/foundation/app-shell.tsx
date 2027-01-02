@@ -159,12 +159,15 @@ export function AppShell({
           </Stack>
         </Box>
 
-        <Box component="main" sx={{ flex: 1, pb: { xs: 10, md: 0 } }}>{children}</Box>
+        {/* Room for the bar below, which is 56px high plus the phone's own margin. */}
+        <Box component="main" sx={{ flex: 1, pb: { xs: "calc(88px + env(safe-area-inset-bottom))", md: 0 } }}>{children}</Box>
 
         <Paper component="nav" aria-label="Mobile navigation" elevation={8} sx={{ display: { xs: "block", md: "none" }, position: "fixed", right: 0, bottom: 0, left: 0, zIndex: 20, pb: "env(safe-area-inset-bottom)" }}>
           <BottomNavigation showLabels value={mobileNavigation.findIndex((item) => isActivePath(pathname, item))}>
             {mobileNavigation.map((item, index) => (
-              <BottomNavigationAction key={item.href} component="a" href={item.href} label={item.label} icon={item.icon} value={index} aria-current={isActivePath(pathname, item) ? "page" : undefined} />
+              <BottomNavigationAction key={item.href} component="a" href={item.href} label={item.label} icon={item.icon} value={index} aria-current={isActivePath(pathname, item) ? "page" : undefined}
+                // Five items at the default minimum of 80px are wider than a 390px phone, and the last label was cut.
+                sx={{ minWidth: 0, px: 0.5 }} />
             ))}
           </BottomNavigation>
         </Paper>

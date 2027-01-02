@@ -89,3 +89,29 @@ it("can edit the year in full-date mode without allowing invalid leap dates", as
   expect(screen.queryByRole("gridcell", { name: "February 29, 2027" })).not.toBeInTheDocument();
   expect(screen.getByRole("gridcell", { name: "February 28, 2027" })).toBeEnabled();
 });
+it("lists short month names beside the year, and whole ones when there is no year", async () => {
+  const months = () => within(screen.getByRole("combobox", { name: "Month" })).getAllByRole("option").map((option) => option.textContent);
+  show({ value: "2028-02-20" });
+  await userEvent.click(screen.getByRole("button", { name: "Choose billing date" }));
+  expect(months().slice(0, 3)).toEqual(["Jan", "Feb", "Mar"]);
+  cleanup();
+  show({ mode: "month-day" });
+  await userEvent.click(screen.getByRole("button", { name: "Choose billing date" }));
+  expect(months().slice(0, 3)).toEqual(["January", "February", "March"]);
+});
+it("marks a whole year that the allowed dates do not accept, and not one still being typed", async () => {
+  show({ value: "2026-06-15", max: "2026-12-31" });
+  await userEvent.click(screen.getByRole("button", { name: "Choose billing date" }));
+  const year = screen.getByRole("spinbutton", { name: "Year" });
+  expect(year).toHaveAttribute("aria-invalid", "false");
+  await userEvent.clear(year);
+  await userEvent.type(year, "20");
+  expect(year).toHaveAttribute("aria-invalid", "false");
+  await userEvent.type(year, "30");
+  expect(year).toHaveValue(2030);
+  expect(year).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("gridcell", { name: "June 15, 2026" })).toBeInTheDocument();
+  await userEvent.tab();
+  expect(year).toHaveValue(2026);
+  expect(year).toHaveAttribute("aria-invalid", "false");
+});
